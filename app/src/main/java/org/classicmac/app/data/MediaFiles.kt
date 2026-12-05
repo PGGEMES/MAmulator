@@ -17,6 +17,12 @@ import java.util.UUID
 
 internal val sha256Pattern = Regex("[0-9a-fA-F]{64}")
 internal const val MAX_IMAGE_SIZE = 512L * 1024 * 1024
+internal const val MAX_CD_IMAGE_SIZE = 1024L * 1024 * 1024
+private const val QUADRA_ROM_SIZE = 1024 * 1024
+private const val EMPTY_DISK_MIB = 256L
+private val quadraRomChecksums = setOf(
+    0x420dbff3L, 0x3dc27823L, 0xf1a6f343L, 0xf1acad13L, 0xff7439eeL, 0x06684214L,
+)
 internal const val FLOPPY_400_BYTES = 400 * 1024
 internal const val FLOPPY_800_BYTES = 800 * 1024
 
@@ -24,13 +30,14 @@ class MediaFiles(private val context: Context) {
     private val roms = File(context.filesDir, "roms")
     private val disks = File(context.filesDir, "disks")
     private val images = setOf("dsk", "img", "hfv", "dc42")
+    private val opticalImages = setOf("iso", "toast")
 
     fun importRom(uri: Uri, expectedSha256: String = ""): RomRef {
         val label = displayName(uri, "Macintosh ROM")
         val expected = expectedSha256.trim()
         require(expected.isEmpty() || sha256Pattern.matches(expected)) { "Введите SHA-256 из 64 шестнадцатеричных символов." }
         val data = open(uri).use { input ->
-            java.io.ByteArrayOutputStream().apply { input.copyLimited(this, 256L * 1024) }.toByteArray()
+            java.io.ByteArrayOutputStream().apply { input.copyLimited(this, QUADRA_ROM_SIZE.toLong()) }.toByteArray()
         }
         val models = romModels(data)
         val sha = MessageDigest.getInstance("SHA-256").digest(data).hex()
@@ -60,18 +67,43 @@ class MediaFiles(private val context: Context) {
         return file
     }
 
-    fun importDisk(uri: Uri): DiskRef {
-        val label = displayName(uri, "Дискета.img")
+    fun importDisk(uri: Uri, model: MacModel): DiskRef {
+        val label = displayName(uri, "Диск Macintosh.img")
         val extension = label.substringAfterLast('.', "").lowercase(Locale.ROOT)
-        require(extension in images) { "Выберите образ .dsk, .img, .hfv или .dc42." }
-        return open(uri).use { importDisk(it, label, extension) }
+        val quadra = model == MacModel.QUADRA
+        val optical = extension in opticalImages
+        require(extension in images || (quadra && optical)) {
+            if (quadra) "Выберите образ .iso, .toast, .dsk, .img, .hfv или .dc42."
+            else "Выберите образ .dsk, .img, .hfv или .dc42."
+        }
+        return open(uri).use { importDisk(it, label, extension, quadra = quadra) }
     }
 
-    fun copyCatalogDisk(file: File, label: String, format: DiskFormat): DiskRef =
-        file.inputStream().use { importDisk(it, label, if (format == DiskFormat.HFV) "hfv" else "dsk", format) }
+    fun createHardDisk(): DiskRef {
+        disks.mkdirs()
+        val disk = DiskRef("${UUID.randomUUID()}.hfv", "Жёсткий диск · $EMPTY_DISK_MIB МиБ", DiskFormat.HARD_DISK)
+        val temp = File.createTempFile("disk-", ".tmp", disks)
+        try {
+            RandomAccessFile(temp, "rw").use { it.setLength(EMPTY_DISK_MIB * 1024 * 1024) }
+            temp.replace(diskFile(disk))
+            return disk
+        } finally {
+            temp.delete()
+        }
+    }
+
+    fun copyCatalogDisk(file: File, label: String, format: DiskFormat): DiskRef {
+        val extension = when (format) {
+            DiskFormat.HFV, DiskFormat.HARD_DISK -> "hfv"
+            DiskFormat.CD -> "iso"
+            else -> "dsk"
+        }
+        val quadra = format == DiskFormat.HARD_DISK || format == DiskFormat.CD
+        return file.inputStream().use { importDisk(it, label, extension, quadra, format) }
+    }
 
     fun diskFile(disk: DiskRef): File {
-        require(disk.file.matches(Regex("[0-9a-f-]{36}\\.(dsk|img|hfv|dc42)"))) { "Повреждена ссылка на образ." }
+        require(disk.file.matches(Regex("[0-9a-f-]{36}\\.(dsk|img|hfv|dc42|iso|toast)"))) { "Повреждена ссылка на образ." }
         return File(disks, disk.file)
     }
 
@@ -84,12 +116,20 @@ class MediaFiles(private val context: Context) {
         return File(roms, "${rom.sha256}.rom")
     }
 
-    private fun importDisk(input: InputStream, label: String, extension: String, expected: DiskFormat? = null): DiskRef {
+    private fun importDisk(
+        input: InputStream,
+        label: String,
+        extension: String,
+        quadra: Boolean,
+        expected: DiskFormat? = null,
+    ): DiskRef {
         disks.mkdirs()
         val temp = File.createTempFile("disk-", ".tmp", disks)
         try {
-            temp.outputStream().use { input.copyLimited(it, MAX_IMAGE_SIZE) }
-            val format = identifyDisk(temp)
+            val optical = extension in opticalImages
+            val limit = if (optical) MAX_CD_IMAGE_SIZE else MAX_IMAGE_SIZE
+            temp.outputStream().use { input.copyLimited(it, limit) }
+            val format = identifyDisk(temp, quadra, optical)
             require(expected == null || format == expected) { "Формат образа отличается от манифеста." }
             val disk = DiskRef("${UUID.randomUUID()}.$extension", label.take(160), format)
             temp.replace(diskFile(disk))
@@ -109,7 +149,9 @@ class MediaFiles(private val context: Context) {
 }
 
 internal fun romModels(data: ByteArray): List<MacModel> {
-    require(data.size in setOf(65536, 131072, 262144)) { "Поддерживаются ROM размером 64, 128 и 256 КиБ." }
+    require(data.size in setOf(65536, 131072, 262144, QUADRA_ROM_SIZE)) {
+        "Поддерживаются ROM размером 64, 128, 256 КиБ и 1 МиБ."
+    }
     val buffer = ByteBuffer.wrap(data)
     val checksum = buffer.int.toLong() and 0xffff_ffffL
     var sum = 0L
@@ -122,31 +164,72 @@ internal fun romModels(data: ByteArray): List<MacModel> {
         data.size == 131072 && checksum in setOf(0x4d1eeee1L, 0x4d1eeae1L, 0x4d1f8172L) ->
             listOf(MacModel.MAC_512E, MacModel.PLUS)
         data.size == 262144 && checksum == 0xb2e362a8L -> listOf(MacModel.SE)
-        else -> throw IllegalArgumentException("Ревизия ROM не поддерживается Mini vMac 37.03.")
+        data.size == QUADRA_ROM_SIZE && checksum in quadraRomChecksums && buffer.getShort(8).toInt() == 0x067c ->
+            listOf(MacModel.QUADRA)
+        else -> throw IllegalArgumentException("Ревизия ROM не поддерживается.")
     }
 }
 
-internal fun identifyDisk(file: File): DiskFormat {
+internal fun identifyDisk(file: File, quadra: Boolean = false, optical: Boolean = false): DiskFormat {
     val bytes = file.length()
-    require(bytes in 1536..MAX_IMAGE_SIZE) { "Размер образа выходит за допустимый диапазон." }
+    val limit = if (optical) MAX_CD_IMAGE_SIZE else MAX_IMAGE_SIZE
+    require(bytes in 1536..limit) { "Размер образа выходит за допустимый диапазон." }
     val dataSize = RandomAccessFile(file, "r").use { disk ->
         disk.seek(64)
         val size = disk.readInt().toLong() and 0xffff_ffffL
         val tags = disk.readInt().toLong() and 0xffff_ffffL
         disk.seek(82)
-        val dc42 = disk.readUnsignedShort() == 0x0100 &&
+        val dc42 = !optical && disk.readUnsignedShort() == 0x0100 &&
             size >= 1536 && size % 512 == 0L && 84 + size + tags == bytes &&
             (tags == 0L || tags == (size / 512) * 12L)
-        require(dc42 || bytes % 512 == 0L) { "Некорректный заголовок Disk Copy 4.2 или размер сырого образа." }
-        disk.seek(1024 + if (dc42) 84L else 0L)
-        require(disk.readUnsignedShort() in setOf(0x4244, 0xd2d7)) { "В образе не найден том Macintosh HFS или MFS." }
-        if (dc42) size else bytes
+        val sector = if (optical) 2048 else 512
+        require(dc42 || bytes % sector == 0L) { "Некорректный заголовок или размер образа Macintosh." }
+        val offset = if (dc42) 84L else 0L
+        val length = if (dc42) size else bytes
+        require(
+            disk.hasMacVolume(offset, quadra) ||
+                (quadra && disk.hasAppleHfsPartition(offset, length)),
+        ) {
+            if (optical) "В CD-образе не найден том Macintosh. Выберите несжатый образ установочного CD."
+            else if (quadra) "В образе не найден том Macintosh HFS или HFS+."
+            else "В образе не найден том Macintosh HFS или MFS."
+        }
+        length
     }
-    return when (dataSize) {
-        FLOPPY_400_BYTES.toLong() -> DiskFormat.FLOPPY_400
-        FLOPPY_800_BYTES.toLong() -> DiskFormat.FLOPPY_800
+    return when {
+        optical -> DiskFormat.CD
+        quadra -> DiskFormat.HARD_DISK
+        dataSize == FLOPPY_400_BYTES.toLong() -> DiskFormat.FLOPPY_400
+        dataSize == FLOPPY_800_BYTES.toLong() -> DiskFormat.FLOPPY_800
         else -> DiskFormat.HFV
     }
+}
+
+private fun RandomAccessFile.hasMacVolume(offset: Long, quadra: Boolean): Boolean {
+    seek(offset + 1024)
+    return when (readUnsignedShort()) {
+        0x4244 -> true // HFS
+        0xd2d7 -> !quadra // MFS
+        0x482b -> quadra // HFS+
+        else -> false
+    }
+}
+
+private fun RandomAccessFile.hasAppleHfsPartition(offset: Long, length: Long): Boolean {
+    val type = ByteArray(32)
+    for (index in 0 until minOf(64, (length / 512).toInt())) {
+        seek(offset + index * 512)
+        if (readUnsignedShort() != 0x504d) continue
+        skipBytes(6)
+        val start = (readInt().toLong() and 0xffff_ffffL) * 512
+        val size = (readInt().toLong() and 0xffff_ffffL) * 512
+        skipBytes(32)
+        readFully(type)
+        if (type.toString(Charsets.US_ASCII).substringBefore('\u0000') == "Apple_HFS" &&
+            size >= 1536L && start + size <= length && hasMacVolume(offset + start, quadra = true)
+        ) return true
+    }
+    return false
 }
 
 internal fun InputStream.copyLimited(

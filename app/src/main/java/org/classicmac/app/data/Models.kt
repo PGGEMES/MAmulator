@@ -16,9 +16,12 @@ enum class MacModel(val label: String, val nativeId: Int, val memory: List<Int>,
     @SerialName("mac512") MAC_512("Mac 512K", 1, listOf(512), 2),
     @SerialName("mac512e") MAC_512E("Mac 512Ke", 2, listOf(512), 6),
     @SerialName("plus") PLUS("Mac Plus", 3, listOf(1024, 2048, 4096), 6),
-    @SerialName("se") SE("Mac SE", 4, listOf(1024, 2048, 4096), 6);
+    @SerialName("se") SE("Mac SE", 4, listOf(1024, 2048, 4096), 6),
+    @SerialName("quadra") QUADRA("Macintosh Quadra 900", 5, listOf(16384, 32768, 65536), 6);
 
-    val defaultRam: Int get() = memory.last()
+    val defaultRam: Int get() = if (this == QUADRA) 32768 else memory.last()
+    val supportsSnapshots: Boolean get() = this != QUADRA
+    val supportsLiveMedia: Boolean get() = this != QUADRA
 }
 
 @Serializable
@@ -30,7 +33,14 @@ enum class Speed(val label: String, val nativeValue: Int) {
 enum class DiskFormat(val label: String) {
     @SerialName("400K") FLOPPY_400("400K"),
     @SerialName("800K") FLOPPY_800("800K"),
-    @SerialName("HFV") HFV("HFV")
+    @SerialName("HFV") HFV("HFV"),
+    @SerialName("HD") HARD_DISK("Жёсткий диск"),
+    @SerialName("CD") CD("CD-ROM");
+
+    fun supports(model: MacModel): Boolean = when (this) {
+        HARD_DISK, CD -> model == MacModel.QUADRA
+        else -> true
+    }
 }
 
 @Serializable

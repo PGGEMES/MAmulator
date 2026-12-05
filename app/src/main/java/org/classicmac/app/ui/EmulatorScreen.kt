@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -111,21 +112,25 @@ internal fun EmulatorScreen(
                         MenuAction("Повернуть экран") { menu = false; rotate() }
                         MenuAction("Перезапуск") { menu = false; dialog = MachineDialog.RESTART }
                         MenuAction("Выключить") { menu = false; dialog = MachineDialog.STOP }
-                        MenuAction("Сохранить и выйти") { menu = false; model.stopMachine(save = true) }
+                        if (running.profile.model.supportsSnapshots) {
+                            MenuAction("Сохранить и выйти") { menu = false; model.stopMachine(save = true) }
+                        }
                     }
                 }
             },
         )
         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black)) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { context -> MacSurfaceView(context).also { activity.emulatorSurface = it } },
-                onRelease = { view ->
-                    if (activity.emulatorSurface === view) activity.emulatorSurface = null
-                },
-                update = { it.display(settings, playing) },
-            )
+            key(running.format) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { context -> MacSurfaceView(context, running.format).also { activity.emulatorSurface = it } },
+                    onRelease = { view ->
+                        if (activity.emulatorSurface === view) activity.emulatorSurface = null
+                    },
+                    update = { it.display(settings, playing) },
+                )
+            }
             if (running.manualPause) {
                 TextButton(onClick = model::togglePause, modifier = Modifier.align(Alignment.Center)) {
                     Text("Продолжить", color = Color.White)
@@ -159,7 +164,7 @@ internal fun EmulatorScreen(
                     running.profile.disks.forEach { disk ->
                         val slot = running.slots.indexOf(disk)
                         Text(disk.label, style = MaterialTheme.typography.bodyMedium)
-                        Row {
+                        if (running.profile.model.supportsLiveMedia) Row {
                             if (slot >= 0) {
                                 TextButton(onClick = { model.ejectDisk(slot) }, enabled = !model.busy) { Text("Извлечь") }
                             } else {
@@ -168,10 +173,13 @@ internal fun EmulatorScreen(
                             }
                         }
                     }
+                    if (!running.profile.model.supportsLiveMedia) {
+                        Text("После выключения Quadra образы можно изменить в её профиле.")
+                    }
                 }
             },
             confirmButton = {
-                TextButton(
+                if (running.profile.model.supportsLiveMedia) TextButton(
                     onClick = { diskPicker.launch(arrayOf("*/*")) },
                     enabled = !model.busy && running.profile.disks.size < running.profile.model.drives,
                 ) { Text("Импортировать") }

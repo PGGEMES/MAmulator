@@ -18,6 +18,7 @@ import androidx.lifecycle.findViewTreeLifecycleOwner
 import org.classicmac.app.data.AppSettings
 import org.classicmac.app.data.MouseMode
 import org.classicmac.app.data.ScreenScale
+import org.classicmac.core.FrameFormat
 import org.classicmac.core.MachineCore
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -30,16 +31,16 @@ private data class Viewport(val left: Int, val top: Int, val width: Int, val hei
         x >= left && x < left + width && y >= top && y < top + height
 }
 
-private fun viewport(width: Int, height: Int, scale: ScreenScale): Viewport {
-    val fit = minOf(width.toFloat() / MachineCore.WIDTH, height.toFloat() / MachineCore.HEIGHT)
+private fun viewport(width: Int, height: Int, scale: ScreenScale, format: FrameFormat): Viewport {
+    val fit = minOf(width.toFloat() / format.width, height.toFloat() / format.height)
     val factor = if (scale == ScreenScale.INTEGER && fit >= 1f) fit.toInt().toFloat() else fit
-    val targetWidth = (MachineCore.WIDTH * factor).roundToInt()
-    val targetHeight = (MachineCore.HEIGHT * factor).roundToInt()
+    val targetWidth = (format.width * factor).roundToInt()
+    val targetHeight = (format.height * factor).roundToInt()
     return Viewport((width - targetWidth) / 2, (height - targetHeight) / 2, targetWidth, targetHeight)
 }
 
-internal class MacSurfaceView(context: Context) : GLSurfaceView(context) {
-    private val screen = MacRenderer()
+internal class MacSurfaceView(context: Context, private val format: FrameFormat) : GLSurfaceView(context) {
+    private val screen = MacRenderer(format)
     private var playing = false
     private var lifecycle: Lifecycle? = null
     private val surfaceObserver = object : DefaultLifecycleObserver {
@@ -266,21 +267,21 @@ internal class MacSurfaceView(context: Context) : GLSurfaceView(context) {
         return true
     }
 
-    private fun bounds() = viewport(width, height, screen.scale)
+    private fun bounds() = viewport(width, height, screen.scale, format)
 
     private fun absolute(x: Float, y: Float) {
         val bounds = bounds()
         if (bounds.width <= 0 || bounds.height <= 0) return
-        val macX = ((x - bounds.left) * MachineCore.WIDTH / bounds.width).toInt()
-        val macY = ((y - bounds.top) * MachineCore.HEIGHT / bounds.height).toInt()
-        MachineCore.sendMouse(macX.coerceIn(0, MachineCore.WIDTH - 1), macY.coerceIn(0, MachineCore.HEIGHT - 1), false)
+        val macX = ((x - bounds.left) * format.width / bounds.width).toInt()
+        val macY = ((y - bounds.top) * format.height / bounds.height).toInt()
+        MachineCore.sendMouse(macX.coerceIn(0, format.width - 1), macY.coerceIn(0, format.height - 1), false)
     }
 
     private fun relative(x: Float, y: Float) {
         val bounds = bounds()
         if (bounds.width <= 0 || bounds.height <= 0) return
-        remainderX += (x - previousX) * MachineCore.WIDTH / bounds.width
-        remainderY += (y - previousY) * MachineCore.HEIGHT / bounds.height
+        remainderX += (x - previousX) * format.width / bounds.width
+        remainderY += (y - previousY) * format.height / bounds.height
         previousX = x
         previousY = y
         val dx = remainderX.toInt()
@@ -332,11 +333,12 @@ internal class MacSurfaceView(context: Context) : GLSurfaceView(context) {
     }
 }
 
-private class MacRenderer : GLSurfaceView.Renderer {
+private class MacRenderer(private val format: FrameFormat) : GLSurfaceView.Renderer {
     @Volatile var scale = ScreenScale.INTEGER
     @Volatile var linear = false
 
-    private val pixels = ByteBuffer.allocateDirect(MachineCore.WIDTH * MachineCore.HEIGHT)
+    private val pixels = ByteBuffer.allocateDirect(format.width * format.height * format.pixelBytes)
+    private val textureFormat = if (format.pixelBytes == 4) GL.GL_RGBA else GL.GL_LUMINANCE
     private val vertices = ByteBuffer.allocateDirect(16 * Float.SIZE_BYTES).order(ByteOrder.nativeOrder())
         .asFloatBuffer().apply {
             put(floatArrayOf(-1f, -1f, 0f, 1f, 1f, -1f, 1f, 1f, -1f, 1f, 0f, 0f, 1f, 1f, 1f, 0f))
@@ -384,8 +386,8 @@ private class MacRenderer : GLSurfaceView.Renderer {
         GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_S, GL.GL_CLAMP_TO_EDGE)
         GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_T, GL.GL_CLAMP_TO_EDGE)
         GL.glTexImage2D(
-            GL.GL_TEXTURE_2D, 0, GL.GL_LUMINANCE, MachineCore.WIDTH, MachineCore.HEIGHT,
-            0, GL.GL_LUMINANCE, GL.GL_UNSIGNED_BYTE, null,
+            GL.GL_TEXTURE_2D, 0, textureFormat, format.width, format.height,
+            0, textureFormat, GL.GL_UNSIGNED_BYTE, null,
         )
     }
 
@@ -414,12 +416,12 @@ private class MacRenderer : GLSurfaceView.Renderer {
         if (next != frame) {
             pixels.position(0)
             GL.glTexSubImage2D(
-                GL.GL_TEXTURE_2D, 0, 0, 0, MachineCore.WIDTH, MachineCore.HEIGHT,
-                GL.GL_LUMINANCE, GL.GL_UNSIGNED_BYTE, pixels,
+                GL.GL_TEXTURE_2D, 0, 0, 0, format.width, format.height,
+                textureFormat, GL.GL_UNSIGNED_BYTE, pixels,
             )
             frame = next
         }
-        val bounds = viewport(surfaceWidth, surfaceHeight, scale)
+        val bounds = viewport(surfaceWidth, surfaceHeight, scale, format)
         GL.glViewport(bounds.left, surfaceHeight - bounds.top - bounds.height, bounds.width, bounds.height)
         GL.glEnableVertexAttribArray(position)
         GL.glEnableVertexAttribArray(uv)

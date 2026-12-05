@@ -257,6 +257,46 @@
         "HFS",
         "коллекция"
       ]
+    },
+    {
+      "id": "macos-8-0-install",
+      "title": "Mac OS 8.0 · установочный CD",
+      "systemVersion": "8.0",
+      "type": "system",
+      "format": "CD",
+      "models": [
+        "quadra"
+      ],
+      "size": 346648576,
+      "url": "https://archive.org/download/mac-os-8.0-british-english/MacOS80_UK.iso",
+      "sha256": "7d52dc1fe3c75d6ac9406444aeaf15c580a08d047989672fc2b66666aef6e573",
+      "source": "https://archive.org/details/mac-os-8.0-british-english",
+      "tags": [
+        "Mac OS",
+        "installation",
+        "UK"
+      ],
+      "minimumRamKiB": 16384
+    },
+    {
+      "id": "macos-8-1-install",
+      "title": "Mac OS 8.1 · установочный CD",
+      "systemVersion": "8.1",
+      "type": "system",
+      "format": "CD",
+      "models": [
+        "quadra"
+      ],
+      "size": 420229120,
+      "url": "https://archive.org/download/apple-mac-os-8.1-iso/Apple%20Mac%20OS%208.1%20%28ISO%29/MacOS8_1.iso",
+      "sha256": "10f218f5ad4105d27b7ad3f82a7a12a8c1e2203e42cdd358936c8a27f6892c51",
+      "source": "https://archive.org/details/apple-mac-os-8.1-iso",
+      "tags": [
+        "Mac OS",
+        "installation",
+        "US"
+      ],
+      "minimumRamKiB": 16384
     }
   ]
 }

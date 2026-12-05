@@ -25,14 +25,14 @@
         "title": { "type": "string", "minLength": 1, "maxLength": 160 },
         "systemVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
         "type": { "enum": ["system", "application", "tour"] },
-        "format": { "enum": ["400K", "800K", "HFV"] },
+        "format": { "enum": ["400K", "800K", "HFV", "HD", "CD"] },
         "models": {
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": { "enum": ["mac128", "mac512", "mac512e", "plus", "se"] }
+          "items": { "enum": ["mac128", "mac512", "mac512e", "plus", "se", "quadra"] }
         },
-        "size": { "type": "integer", "minimum": 1536, "maximum": 536870912 },
+        "size": { "type": "integer", "minimum": 1536, "maximum": 1073741824 },
         "url": { "anyOf": [{ "$ref": "#/$defs/archiveUrl" }, { "const": "TODO" }] },
         "sha256": { "type": "string", "pattern": "^([0-9a-fA-F]{64}|TODO)$" },
         "source": { "$ref": "#/$defs/archiveUrl" },
@@ -41,7 +41,7 @@
           "maxItems": 16,
           "items": { "type": "string", "minLength": 1, "maxLength": 64 }
         },
-        "minimumRamKiB": { "type": "integer", "minimum": 0, "maximum": 4096 }
+        "minimumRamKiB": { "type": "integer", "minimum": 0, "maximum": 65536 }
       }
     }
   }

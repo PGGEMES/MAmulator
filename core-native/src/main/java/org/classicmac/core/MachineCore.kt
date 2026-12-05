@@ -2,9 +2,9 @@ package org.classicmac.core
 
 import java.nio.ByteBuffer
 
+data class FrameFormat(val width: Int, val height: Int, val pixelBytes: Int)
+
 object MachineCore {
-    const val WIDTH = 512
-    const val HEIGHT = 342
     const val MAX_DRIVES = 6
     const val OK = 0
     const val ROM_MISSING = 1
@@ -15,6 +15,7 @@ object MachineCore {
     const val DISK_FULL = -2
     const val DISK_INVALID = -3
     const val DISK_IN_USE = -4
+    const val DISK_SHUTDOWN_REQUIRED = -5
     const val MAX_RAM_TRANSFER = 64
     const val RAM_PATCHED = 0
     const val RAM_CHANGED = 1
@@ -32,6 +33,14 @@ object MachineCore {
 
     private external fun startNative(romPath: String?, model: Int, ram: Int, paused: Boolean): Int
     private external fun insertDiskNative(path: String, slot: Int): Int
+    fun frameFormat(): FrameFormat {
+        val dimensions = frameFormatNative()
+        return FrameFormat(dimensions[0], dimensions[1], dimensions[2])
+    }
+
+    private external fun frameFormatNative(): IntArray
+    external fun finishBoot(): Int
+    external fun audioRate(): Int
     external fun stop()
     external fun pause(paused: Boolean = true)
     external fun isRunning(): Boolean

@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.classicmac.app.data.DiskFormat
+import org.classicmac.app.data.MAX_CD_IMAGE_SIZE
 import org.classicmac.app.data.MAX_IMAGE_SIZE
 import org.classicmac.app.data.MacModel
 import org.classicmac.app.data.MachineProfile
@@ -50,10 +51,12 @@ internal data class CatalogEntry(
         profile.model in models && profile.ram >= minimumRamKiB
 
     fun validate() {
+        val maximum = if (format == DiskFormat.CD) MAX_CD_IMAGE_SIZE else MAX_IMAGE_SIZE
         require(id.matches(Regex("[a-z0-9][a-z0-9_-]{0,79}")) && title.isNotBlank() && title.length <= 160 &&
             systemVersion.isNotBlank() && systemVersion.length <= 32 && models.isNotEmpty() &&
-            models.distinct().size == models.size && models.any { it.defaultRam >= minimumRamKiB } &&
-            size in 1536..MAX_IMAGE_SIZE && minimumRamKiB in 0..4096 &&
+            models.distinct().size == models.size && models.all(format::supports) &&
+            models.any { it.memory.last() >= minimumRamKiB } &&
+            size in 1536..maximum && minimumRamKiB in 0..65536 &&
             tags.size <= 16 && tags.all { it.isNotBlank() && it.length <= 64 }
         ) { "Некорректные данные записи «$title»." }
         require((url == "TODO" || parseArchiveUrl(url) != null) &&

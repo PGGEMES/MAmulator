@@ -5,15 +5,20 @@ import org.classicmac.app.data.AppLog
 import org.classicmac.app.data.DiskRef
 import org.classicmac.app.data.MachineProfile
 import org.classicmac.app.data.MediaFiles
+import org.classicmac.core.FrameFormat
 import org.classicmac.core.MachineCore
 import java.io.File
 
-internal data class BootResult(val slots: List<DiskRef?>, val stateRejected: Boolean)
+internal data class BootResult(
+    val slots: List<DiskRef?>,
+    val format: FrameFormat,
+    val stateRejected: Boolean,
+)
 
 internal class MacSession(context: Context, private val media: MediaFiles, private val log: AppLog) {
     private val checkpoints = CheckpointFiles(context)
 
-    fun hasCheckpoint(profile: MachineProfile): Boolean = checkpoints.exists(profile)
+    fun hasCheckpoint(profile: MachineProfile): Boolean = profile.model.supportsSnapshots && checkpoints.exists(profile)
 
     fun discardCheckpoint(profile: MachineProfile) = checkpoints.clear(profile)
 
@@ -25,9 +30,10 @@ internal class MacSession(context: Context, private val media: MediaFiles, priva
         require(profile.ram in profile.model.memory && profile.disks.size <= profile.model.drives) {
             "Проверьте объём памяти и количество дискет в профиле."
         }
+        require(profile.disks.all { it.format.supports(profile.model) }) { "В профиле есть образ для другой модели." }
         val romFile = media.verifyRom(rom)
         var rejected = false
-        if (restore && checkpoints.exists(profile)) {
+        if (restore && hasCheckpoint(profile)) {
             try {
                 val checkpoint = checkpoints.read(profile)
                 val mediaByName = profile.disks.associateBy { it.file }
@@ -36,7 +42,7 @@ internal class MacSession(context: Context, private val media: MediaFiles, priva
                     if (file != null) mount(mediaByName.getValue(file), slot)
                 }
                 check(MachineCore.restoreState(checkpoint.state)) { "Снимок несовместим с текущими образами или сборкой." }
-                return BootResult(mounted(profile), false)
+                return BootResult(mounted(profile), MachineCore.frameFormat(), false)
             } catch (error: Exception) {
                 MachineCore.stop()
                 checkpoints.clear(profile)
@@ -47,11 +53,12 @@ internal class MacSession(context: Context, private val media: MediaFiles, priva
         startCore(profile, romFile, sound)
         try {
             profile.disks.forEachIndexed { slot, disk -> mount(disk, slot) }
+            checkStart(MachineCore.finishBoot())
         } catch (error: Exception) {
             MachineCore.stop()
             throw error
         }
-        return BootResult(mounted(profile), rejected)
+        return BootResult(mounted(profile), MachineCore.frameFormat(), rejected)
     }
 
     fun mount(disk: DiskRef, slot: Int = -1): Int {
@@ -74,23 +81,28 @@ internal class MacSession(context: Context, private val media: MediaFiles, priva
 
     private fun startCore(profile: MachineProfile, rom: File, sound: Boolean) {
         val result = MachineCore.start(rom.absolutePath, profile.model.nativeId, profile.ram, paused = true)
+        checkStart(result)
+        MachineCore.setSpeed(profile.speed.nativeValue)
+        MachineCore.setSound(sound)
+    }
+
+    private fun checkStart(result: Int) {
         check(result == MachineCore.OK) {
             when (result) {
                 MachineCore.ROM_MISSING -> "ROM не найден. Импортируйте его в профиле."
-                MachineCore.ROM_INVALID -> "Mini vMac отклонил ROM для выбранной модели."
+                MachineCore.ROM_INVALID -> "Ядро отклонило ROM для выбранной модели."
                 MachineCore.UNSUPPORTED -> "Эта модель и объём памяти недоступны."
                 MachineCore.BUSY -> "Другая машина ещё запущена."
-                else -> "Не удалось запустить ядро Mini vMac."
+                else -> "Не удалось запустить ядро эмулятора."
             }
         }
-        MachineCore.setSpeed(profile.speed.nativeValue)
-        MachineCore.setSound(sound)
     }
 }
 
 internal fun diskError(error: Int): String = when (error) {
     MachineCore.DISK_FULL -> "Все дисководы заняты."
-    MachineCore.DISK_INVALID -> "Mini vMac не распознал образ."
+    MachineCore.DISK_INVALID -> "Ядро эмулятора не распознало образ."
+    MachineCore.DISK_SHUTDOWN_REQUIRED -> "Выключите Quadra и добавьте образ в её профиль."
     MachineCore.DISK_IN_USE -> "Этот образ уже вставлен."
     else -> "Не удалось открыть образ диска."
 }

@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import org.classicmac.app.ClassicMacViewModel
+import org.classicmac.app.data.DiskFormat
 import org.classicmac.app.data.MacModel
 import org.classicmac.app.data.MachineProfile
 import org.classicmac.app.data.Speed
@@ -196,6 +197,15 @@ internal fun MachineEditor(profile: MachineProfile, model: ClassicMacViewModel) 
             onClick = { diskPicker.launch(arrayOf("*/*")) },
             enabled = !model.busy && profile.disks.size < profile.model.drives,
         ) { Text("Импортировать образ") }
+        if (profile.model == MacModel.QUADRA) {
+            OutlinedButton(
+                onClick = model::createDraftHardDisk,
+                enabled = !model.busy && profile.disks.size < profile.model.drives,
+            ) { Text("Создать жёсткий диск · 256 МиБ") }
+            if (profile.disks.any { it.format == DiskFormat.CD }) {
+                Text("Для установки переместите CD на первое место.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
 }
 

@@ -13,3 +13,5 @@ local.properties
 *.img
 *.hfv
 *.dc42
+*.iso
+*.toast

@@ -34,7 +34,7 @@ internal fun AboutDialog(page: AppDocument, log: AppLog, select: (AppDocument) -
         value = withContext(Dispatchers.IO) {
             runCatching {
                 when (page) {
-                    AppDocument.ABOUT -> "$name ${BuildConfig.VERSION_NAME}\nMini vMac 37.03"
+                    AppDocument.ABOUT -> "$name ${BuildConfig.VERSION_NAME}\nMini vMac 37.03 · Basilisk II"
                     AppDocument.GPL -> assets.open("licenses/LICENSE").bufferedReader().use { it.readText() }
                     AppDocument.NOTICE -> assets.open("licenses/NOTICE").bufferedReader().use { it.readText() }
                     AppDocument.LOG -> log.file.takeIf { it.isFile }?.readLines()?.takeLast(80)?.joinToString("\n")

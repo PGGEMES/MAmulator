@@ -9,11 +9,12 @@ import kotlinx.coroutines.isActive
 import org.classicmac.core.MachineCore
 
 internal suspend fun playMacAudio() {
-    val sampleRate = 22_255
+    val sampleRate = MachineCore.audioRate()
+    if (sampleRate == 0) return
     val channel = AudioFormat.CHANNEL_OUT_MONO
     val encoding = AudioFormat.ENCODING_PCM_16BIT
     val minimum = AudioTrack.getMinBufferSize(sampleRate, channel, encoding)
-    check(minimum > 0) { "Android не поддерживает аудиоформат Mini vMac." }
+    check(minimum > 0) { "Android не поддерживает аудиоформат эмулятора." }
     val output = AudioTrack.Builder()
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)

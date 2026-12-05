@@ -27,6 +27,7 @@ import org.classicmac.app.catalog.isHttps
 import org.classicmac.app.data.AppLog
 import org.classicmac.app.data.AppSettings
 import org.classicmac.app.data.DiskRef
+import org.classicmac.app.data.MacModel
 import org.classicmac.app.data.MachineProfile
 import org.classicmac.app.data.MediaFiles
 import org.classicmac.app.data.Preferences
@@ -34,11 +35,13 @@ import org.classicmac.app.data.Speed
 import org.classicmac.app.emulator.MacSession
 import org.classicmac.app.emulator.diskError
 import org.classicmac.app.emulator.playMacAudio
+import org.classicmac.core.FrameFormat
 import org.classicmac.core.MachineCore
 
 internal data class ActiveMachine(
     val profile: MachineProfile,
     val slots: List<DiskRef?>,
+    val format: FrameFormat,
     val manualPause: Boolean = false,
 )
 
@@ -149,7 +152,7 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
     fun setForeground(value: Boolean) {
         foregroundActive = value
         syncPause()
-        if (!value && running != null) {
+        if (!value && running?.profile?.model?.supportsSnapshots == true) {
             viewModelScope.launch {
                 operations.withLock {
                     if (!foregroundActive) running?.profile?.let { saveCheckpoint(it) }
@@ -189,7 +192,15 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
     fun importDraftDisk(uri: Uri) = perform("Не удалось импортировать образ.") {
         val draft = editor ?: return@perform
         require(draft.disks.size < draft.model.drives) { "Все дисководы заняты." }
-        val disk = withContext(Dispatchers.IO) { media.importDisk(uri) }
+        val disk = withContext(Dispatchers.IO) { media.importDisk(uri, draft.model) }
+        editor = draft.copy(disks = draft.disks + disk)
+    }
+
+    fun createDraftHardDisk() = perform("Не удалось создать жёсткий диск.") {
+        val draft = editor ?: return@perform
+        require(draft.model == MacModel.QUADRA) { "Выберите профиль Quadra." }
+        require(draft.disks.size < draft.model.drives) { "В профиле нет места для ещё одного диска." }
+        val disk = withContext(Dispatchers.IO) { media.createHardDisk() }
         editor = draft.copy(disks = draft.disks + disk)
     }
 
@@ -205,6 +216,7 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
         val draft = editor ?: return@perform
         require(draft.name.isNotBlank()) { "Введите название машины." }
         require(draft.disks.size <= draft.model.drives) { "Уберите лишние образы из профиля." }
+        require(draft.disks.all { it.format.supports(draft.model) }) { "Уберите образы для других моделей." }
         val previous = profiles.value.find { it.id == draft.id }
         preferences.saveProfile(draft.copy(name = draft.name.trim()))
         editor = null
@@ -282,10 +294,11 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
 
     fun importActiveDisk(uri: Uri) = perform("Не удалось вставить образ.") {
         val active = running ?: return@perform
+        require(active.profile.model.supportsLiveMedia) { diskError(MachineCore.DISK_SHUTDOWN_REQUIRED) }
         require(active.profile.disks.size < active.profile.model.drives) {
             "Уберите один из образов из машины перед импортом."
         }
-        val disk = withContext(Dispatchers.IO) { media.importDisk(uri) }
+        val disk = withContext(Dispatchers.IO) { media.importDisk(uri, active.profile.model) }
         addDisk(active.profile, disk)
     }
 
@@ -376,11 +389,12 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
             if (current != null) {
                 addDisk(current, disk)
             } else {
-                val mac = entry.models.first { it.defaultRam >= entry.minimumRamKiB }
+                val mac = entry.models.first { it.memory.last() >= entry.minimumRamKiB }
+                val ram = mac.memory.first { it >= maxOf(mac.defaultRam, entry.minimumRamKiB) }
                 editor = MachineProfile(
                     name = "${mac.label} · ${entry.title}".take(80),
                     model = mac,
-                    ram = mac.defaultRam,
+                    ram = ram,
                     disks = listOf(disk),
                 )
             }
@@ -419,7 +433,7 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
             withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { MachineCore.stop() }
             throw cancelled
         }
-        running = ActiveMachine(profile, result.slots)
+        running = ActiveMachine(profile, result.slots, result.format)
         showMachine = true
         nativePaused = true
         syncPause()
@@ -432,7 +446,7 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
         val active = running ?: return
         showMachine = false
         syncPause()
-        if (save && !saveCheckpoint(active.profile)) {
+        if (save && active.profile.model.supportsSnapshots && !saveCheckpoint(active.profile)) {
             showMachine = true
             syncPause()
             return
@@ -448,7 +462,7 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
     }
 
     private suspend fun saveCheckpoint(profile: MachineProfile): Boolean {
-        if (!MachineCore.isRunning()) return false
+        if (!profile.model.supportsSnapshots || !MachineCore.isRunning()) return false
         checkpointing = true
         syncPause()
         return try {
@@ -489,7 +503,11 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
         var slot = -1
         try {
             require(current.disks.size < current.model.drives) { "В профиле нет свободного дисковода." }
-            if (active != null) slot = withContext(Dispatchers.IO) { emulator.mount(disk) }
+            require(disk.format.supports(current.model)) { "Этот образ предназначен для другой модели." }
+            if (active != null) {
+                check(current.model.supportsLiveMedia) { diskError(MachineCore.DISK_SHUTDOWN_REQUIRED) }
+                slot = withContext(Dispatchers.IO) { emulator.mount(disk) }
+            }
             preferences.saveProfile(updated)
         } catch (error: Exception) {
             withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {

@@ -117,7 +117,10 @@ internal fun CatalogScreen(manifestUrl: String, profiles: List<MachineProfile>, 
         }
     }
     use?.let { entry ->
-        val compatible = profiles.filter { entry.supports(it) && it.disks.size < it.model.drives }
+        val compatible = profiles.filter {
+            entry.supports(it) && it.disks.size < it.model.drives &&
+                (it.model.supportsLiveMedia || it.id != model.running?.profile?.id)
+        }
         AlertDialog(
             onDismissRequest = { use = null },
             title = { Text("Использовать образ") },
