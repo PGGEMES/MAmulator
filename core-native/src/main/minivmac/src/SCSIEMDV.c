@@ -147,3 +147,12 @@ GLOBALFUNC ui5b SCSI_Access(ui5b Data, blnr WriteMem, CPTR addr)
 	}
 	return Data;
 }
+
+#if defined(CLASSICMAC_ANDROID) && CurEmMd >= kEmMd_Plus
+#include "snapshot.h"
+
+void ClassicMacScsiState(ClassicMacState *state)
+{
+	STATE(SCSI);
+}
+#endif

@@ -1764,3 +1764,24 @@ GLOBALPROC ICT_add(int taskid, ui5b n)
 		NextiCount = when;
 	}
 }
+
+#if defined(CLASSICMAC_ANDROID)
+#include "snapshot.h"
+
+void ClassicMacMachineState(ClassicMacState *state)
+{
+	STATE(Wires);
+	STATE(ParamAddrHi);
+	STATE(InterruptButton);
+	STATE(CurIPL);
+	STATE(ICTactive);
+	STATE(ICTwhen);
+	STATE(NextiCount);
+#if HaveMasterMyEvtQLock
+	STATE(MasterMyEvtQLock);
+#endif
+	if (state->reading && ! state->failed) {
+		SetUpMemBanks();
+	}
+}
+#endif

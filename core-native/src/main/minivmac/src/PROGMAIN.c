@@ -564,3 +564,31 @@ GLOBALPROC ProgramMain(void)
 		MainEventLoop();
 	}
 }
+
+#ifdef CLASSICMAC_ANDROID
+/* The Android worker owns the clock and serializes all calls at tick boundaries. */
+#include "port.h"
+
+blnr ClassicMacInit(void)
+{
+	return InitEmulation();
+}
+
+void ClassicMacTick(void)
+{
+	++OnTrueTime;
+	DoEmulateOneTick();
+	DoneWithDrawingForTick();
+	DoEmulateExtraTime();
+}
+#endif
+
+#if defined(CLASSICMAC_ANDROID)
+#include "snapshot.h"
+
+void ClassicMacSchedulerState(ClassicMacState *state)
+{
+	STATE(SubTickCounter);
+	STATE(ExtraSubTicksToDo);
+}
+#endif

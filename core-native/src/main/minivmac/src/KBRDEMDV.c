@@ -211,3 +211,16 @@ GLOBALPROC KeyBoard_Update(void)
 }
 
 #endif /* EmClassicKbrd */
+
+#if defined(CLASSICMAC_ANDROID) && EmClassicKbrd
+#include "snapshot.h"
+
+void ClassicMacKeyboardState(ClassicMacState *state)
+{
+	STATE(KybdState);
+	STATE(HaveKeyBoardResult);
+	STATE(KeyBoardResult);
+	STATE(InstantCommandData);
+	STATE(InquiryCommandTimer);
+}
+#endif

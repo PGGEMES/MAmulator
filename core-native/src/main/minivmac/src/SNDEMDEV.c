@@ -216,3 +216,13 @@ label_retry:
 }
 
 #endif /* EmClassicSnd */
+
+#if defined(CLASSICMAC_ANDROID)
+#include "snapshot.h"
+
+void ClassicMacSoundState(ClassicMacState *state)
+{
+	STATE(SoundInvertPhase);
+	STATE(SoundInvertState);
+}
+#endif

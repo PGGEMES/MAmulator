@@ -211,3 +211,13 @@ GLOBALPROC ADB_Update(void)
 }
 
 #endif /* EmADB */
+
+#if defined(CLASSICMAC_ANDROID) && EmADB
+#include "snapshot.h"
+
+void ClassicMacAdbState(ClassicMacState *state)
+{
+	STATE(ADB_ListenDatBuf);
+	STATE(ADB_IndexDatBuf);
+}
+#endif

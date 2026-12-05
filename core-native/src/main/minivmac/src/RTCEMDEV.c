@@ -516,3 +516,13 @@ GLOBALPROC RTCdataLine_ChangeNtfy(void)
 }
 
 #endif /* EmRTC */
+
+#if defined(CLASSICMAC_ANDROID)
+#include "snapshot.h"
+
+void ClassicMacRtcState(ClassicMacState *state)
+{
+	STATE(RTC);
+	STATE(LastRealDate);
+}
+#endif

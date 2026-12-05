@@ -2973,3 +2973,12 @@ GLOBALFUNC ui5b SCC_Access(ui5b Data, blnr WriteMem, CPTR addr)
 
 	return Data;
 }
+
+#if defined(CLASSICMAC_ANDROID)
+#include "snapshot.h"
+
+void ClassicMacSccState(ClassicMacState *state)
+{
+	STATE(SCC);
+}
+#endif

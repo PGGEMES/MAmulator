@@ -8930,3 +8930,47 @@ GLOBALPROC MINEM68K_Init(
 
 	M68KITAB_setup(regs.disp_table);
 }
+
+#if defined(CLASSICMAC_ANDROID)
+#include "snapshot.h"
+
+void ClassicMacCpuState(ClassicMacState *state)
+{
+	CPTR pc = m68k_getpc();
+
+	STATE(pc);
+	STATE(regs.regs);
+	STATE(regs.MaxCyclesToGo);
+	STATE(regs.MoreCyclesToGo);
+	STATE(regs.ResidualCycles);
+	STATE(regs.LazyFlagKind);
+	STATE(regs.LazyXFlagKind);
+#if UseLazyZ
+	STATE(regs.LazyFlagZSavedKind);
+#endif
+	STATE(regs.LazyFlagArgSrc);
+	STATE(regs.LazyFlagArgDst);
+	STATE(regs.LazyXFlagArgSrc);
+	STATE(regs.LazyXFlagArgDst);
+	STATE(regs.intmask);
+	STATE(regs.t1);
+	STATE(regs.s);
+	STATE(regs.x);
+	STATE(regs.n);
+	STATE(regs.z);
+	STATE(regs.v);
+	STATE(regs.c);
+	STATE(regs.TracePending);
+	STATE(regs.ExternalInterruptPending);
+	STATE(regs.usp);
+	STATE(regs.isp);
+
+	if (state->reading && ! state->failed) {
+		/* Rebuild host pointers from the emulated PC and restored memory map. */
+		V_regs.pc = pc;
+		V_regs.pc_pLo = V_pc_p = V_regs.fakeword;
+		V_pc_pHi = V_regs.fakeword + 2;
+		Recalc_PC_Block();
+	}
+}
+#endif

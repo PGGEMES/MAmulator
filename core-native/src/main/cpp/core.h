@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#ifndef CLASSICMAC_CORE_H
+#define CLASSICMAC_CORE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+enum { CM_WIDTH = 512, CM_HEIGHT = 342, CM_MAX_DRIVES = 6 };
+enum {
+    CM_OK, CM_ROM_MISSING, CM_ROM_INVALID, CM_UNSUPPORTED,
+    CM_INIT_FAILED, CM_BUSY
+};
+enum {
+    CM_DISK_UNAVAILABLE = -1, CM_DISK_FULL = -2, CM_DISK_INVALID = -3,
+    CM_DISK_IN_USE = -4
+};
+
+/* Each variant has private Mini vMac globals. The bridge calls it under one lock. */
+typedef struct {
+    int (*start)(const char *rom_path);
+    void (*stop)(void);
+    bool (*tick)(int64_t deadline);
+    void (*pause)(void);
+    int (*insert)(const char *path, int slot);
+    bool (*eject)(int slot);
+    const char *(*disk_path)(int slot);
+    void (*mouse)(int x, int y, bool relative, int button);
+    void (*key)(int code, bool down);
+    void (*release_input)(void);
+    void (*speed)(int speed);
+    void (*sound)(bool enabled);
+    bool (*frame)(uint8_t *pixels, bool force);
+    size_t (*audio)(int16_t *samples, size_t limit);
+    int (*warning)(void);
+    uint8_t *(*save)(size_t *length);
+    bool (*restore)(uint8_t *data, size_t length);
+} ClassicMacCore;
+
+typedef const ClassicMacCore *(*ClassicMacGetCoreFn)(void);
+
+int64_t cm_monotonic_ns(void);
+
+#endif

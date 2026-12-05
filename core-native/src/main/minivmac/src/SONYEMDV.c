@@ -1683,3 +1683,44 @@ GLOBALPROC ExtnSony_Access(CPTR p)
 
 	put_vm_word(p + ExtnDat_result, result);
 }
+
+#ifdef CLASSICMAC_ANDROID
+#include "port.h"
+
+tMacErr ClassicMacEject(tDrive drive)
+{
+	if ((vSonyMountedMask & ((ui5b)1 << drive)) != 0) {
+		return Drive_Eject(drive);
+	}
+	return vSonyEject(drive);
+}
+#endif
+
+#if defined(CLASSICMAC_ANDROID)
+#include "snapshot.h"
+
+void ClassicMacSonyState(ClassicMacState *state)
+{
+	STATE(vSonyMountedMask);
+	STATE(ImageDataOffset);
+	STATE(ImageDataSize);
+#if Sony_SupportTags
+	STATE(ImageTagOffset);
+	STATE(TheTagBuffer);
+#endif
+	STATE(DelayUntilNextInsert);
+	STATE(MountCallBack);
+	STATE(QuitOnEject);
+}
+#endif
+
+#ifdef CLASSICMAC_ANDROID
+void ClassicMacSyncDisk(tDrive drive)
+{
+#if Sony_WantChecksumsUpdated
+	if ((vSonyMountedMask & ((ui5b)1 << drive)) != 0) {
+		Drive_UpdateChecksums(drive);
+	}
+#endif
+}
+#endif

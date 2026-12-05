@@ -1254,3 +1254,20 @@ GLOBALPROC VIA1_iCB2_PulseNtfy(void)
 #endif
 
 #endif /* EmVIA1 */
+
+#if defined(CLASSICMAC_ANDROID)
+#include "snapshot.h"
+
+void ClassicMacViaState(ClassicMacState *state)
+{
+	STATE(VIA1_D);
+	STATE(VIA1_T1_Active);
+	STATE(VIA1_T2_Active);
+	STATE(VIA1_T1IntReady);
+	STATE(VIA1_T1Running);
+	STATE(VIA1_T1LastTime);
+	STATE(VIA1_T2Running);
+	STATE(VIA1_T2C_ShortTime);
+	STATE(VIA1_T2LastTime);
+}
+#endif
