@@ -59,7 +59,7 @@ import org.classicmac.app.emulator.MAC_UP
 import org.classicmac.app.emulator.MacSurfaceView
 import org.classicmac.core.MachineCore
 
-private enum class MachineDialog { SPEED, DISKS, DISPLAY, RESTART, STOP }
+private enum class MachineDialog { SPEED, DISKS, DISPLAY, RAM, RESTART, STOP }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -107,6 +107,7 @@ internal fun EmulatorScreen(
                         MenuAction("Диски") { menu = false; dialog = MachineDialog.DISKS }
                         MenuAction("Каталог образов") { menu = false; showCatalog() }
                         MenuAction("Масштаб и мышь") { menu = false; dialog = MachineDialog.DISPLAY }
+                        MenuAction("Гостевая RAM") { menu = false; dialog = MachineDialog.RAM }
                         MenuAction("Повернуть экран") { menu = false; rotate() }
                         MenuAction("Перезапуск") { menu = false; dialog = MachineDialog.RESTART }
                         MenuAction("Выключить") { menu = false; dialog = MachineDialog.STOP }
@@ -192,6 +193,7 @@ internal fun EmulatorScreen(
             },
             confirmButton = { TextButton(onClick = { dialog = null }) { Text("Готово") } },
         )
+        MachineDialog.RAM -> RamEditorDialog(running.profile.ram * 1024) { dialog = null }
         MachineDialog.RESTART, MachineDialog.STOP -> {
             val restart = dialog == MachineDialog.RESTART
             AlertDialog(

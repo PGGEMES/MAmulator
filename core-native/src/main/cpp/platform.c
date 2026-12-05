@@ -541,6 +541,29 @@ static bool restore_state(uint8_t *bytes, size_t length) {
     return true;
 }
 
+static bool valid_ram_range(size_t offset, size_t length) {
+    return RAM && length > 0 && length <= CM_MAX_RAM_TRANSFER &&
+        offset < kRAM_Size && length <= kRAM_Size - offset;
+}
+
+static bool read_ram(size_t offset, uint8_t *buffer, size_t length) {
+    if (!valid_ram_range(offset, length)) return false;
+    memcpy(buffer, RAM + offset, length);
+    return true;
+}
+
+static int patch_ram(
+    size_t offset, const uint8_t *expected, const uint8_t *replacement, size_t length
+) {
+    if (!valid_ram_range(offset, length)) return CM_RAM_OUT_OF_RANGE;
+
+    ui3p target = RAM + offset;
+    if (memcmp(target, expected, length) != 0) return CM_RAM_CHANGED;
+
+    memcpy(target, replacement, length);
+    return CM_RAM_PATCHED;
+}
+
 static const ClassicMacCore core = {
     .start = boot,
     .stop = close_core,
@@ -559,6 +582,8 @@ static const ClassicMacCore core = {
     .frame = copy_frame,
     .audio = read_audio,
     .warning = take_warning,
+    .read_ram = read_ram,
+    .patch_ram = patch_ram,
     .save = save_state,
     .restore = restore_state,
 };

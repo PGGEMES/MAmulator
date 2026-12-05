@@ -296,6 +296,47 @@ JNI_METHOD(jint, takeWarning)(JNIEnv *env, jobject self) {
     return result;
 }
 
+JNI_METHOD(jbyteArray, readRam)(JNIEnv *env, jobject self, jint offset, jint length) {
+    (void)self;
+    if (offset < 0 || length <= 0 || length > CM_MAX_RAM_TRANSFER) return NULL;
+
+    uint8_t buffer[CM_MAX_RAM_TRANSFER];
+    pthread_mutex_lock(&lock);
+    bool read = core && guest_on && !exiting && core->read_ram((size_t)offset, buffer, (size_t)length);
+    pthread_mutex_unlock(&lock);
+    if (!read) return NULL;
+
+    jbyteArray result = (*env)->NewByteArray(env, length);
+    if (result) (*env)->SetByteArrayRegion(env, result, 0, length, (const jbyte *)buffer);
+    return result;
+}
+
+JNI_METHOD(jint, patchRam)(
+    JNIEnv *env, jobject self, jint offset, jbyteArray original, jbyteArray replacement
+) {
+    (void)self;
+    if (offset < 0 || !original || !replacement) return CM_RAM_OUT_OF_RANGE;
+
+    jsize length = (*env)->GetArrayLength(env, original);
+    if (length <= 0 || length > CM_MAX_RAM_TRANSFER || length != (*env)->GetArrayLength(env, replacement)) {
+        return CM_RAM_OUT_OF_RANGE;
+    }
+
+    uint8_t before[CM_MAX_RAM_TRANSFER], after[CM_MAX_RAM_TRANSFER];
+    (*env)->GetByteArrayRegion(env, original, 0, length, (jbyte *)before);
+    if ((*env)->ExceptionCheck(env)) return CM_RAM_OUT_OF_RANGE;
+    (*env)->GetByteArrayRegion(env, replacement, 0, length, (jbyte *)after);
+    if ((*env)->ExceptionCheck(env)) return CM_RAM_OUT_OF_RANGE;
+
+    /* The emulation worker holds the same lock for a complete tick. */
+    pthread_mutex_lock(&lock);
+    int result = core && guest_on && !exiting
+        ? core->patch_ram((size_t)offset, before, after, (size_t)length)
+        : CM_RAM_UNAVAILABLE;
+    pthread_mutex_unlock(&lock);
+    return result;
+}
+
 JNI_METHOD(jbyteArray, saveState)(JNIEnv *env, jobject self) {
     (void)self;
     size_t length = 0;

@@ -6,7 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { CM_WIDTH = 512, CM_HEIGHT = 342, CM_MAX_DRIVES = 6 };
+enum { CM_WIDTH = 512, CM_HEIGHT = 342, CM_MAX_DRIVES = 6, CM_MAX_RAM_TRANSFER = 64 };
 enum {
     CM_OK, CM_ROM_MISSING, CM_ROM_INVALID, CM_UNSUPPORTED,
     CM_INIT_FAILED, CM_BUSY
@@ -14,6 +14,10 @@ enum {
 enum {
     CM_DISK_UNAVAILABLE = -1, CM_DISK_FULL = -2, CM_DISK_INVALID = -3,
     CM_DISK_IN_USE = -4
+};
+
+enum {
+    CM_RAM_PATCHED, CM_RAM_CHANGED, CM_RAM_OUT_OF_RANGE, CM_RAM_UNAVAILABLE
 };
 
 /* Each variant has private Mini vMac globals. The bridge calls it under one lock. */
@@ -35,6 +39,8 @@ typedef struct {
     bool (*frame)(uint8_t *pixels, bool force);
     size_t (*audio)(int16_t *samples, size_t limit);
     int (*warning)(void);
+    bool (*read_ram)(size_t offset, uint8_t *buffer, size_t length);
+    int (*patch_ram)(size_t offset, const uint8_t *expected, const uint8_t *replacement, size_t length);
     uint8_t *(*save)(size_t *length);
     bool (*restore)(uint8_t *data, size_t length);
 } ClassicMacCore;

@@ -15,6 +15,11 @@ object MachineCore {
     const val DISK_FULL = -2
     const val DISK_INVALID = -3
     const val DISK_IN_USE = -4
+    const val MAX_RAM_TRANSFER = 64
+    const val RAM_PATCHED = 0
+    const val RAM_CHANGED = 1
+    const val RAM_OUT_OF_RANGE = 2
+    const val RAM_UNAVAILABLE = 3
 
     init {
         System.loadLibrary("classicmac")
@@ -42,6 +47,8 @@ object MachineCore {
     external fun copyFrame(pixels: ByteBuffer, previousFrame: Long): Long
     external fun readAudio(samples: ShortArray): Int
     external fun takeWarning(): Int
+    external fun readRam(offset: Int, length: Int): ByteArray?
+    external fun patchRam(offset: Int, expected: ByteArray, replacement: ByteArray): Int
     external fun saveState(): ByteArray?
     external fun restoreState(bytes: ByteArray): Boolean
 }
