@@ -1,0 +1,15 @@
+.gradle/
+.kotlin/
+.idea/
+**/build/
+**/.cxx/
+local.properties
+*.iml
+*.jks
+*.keystore
+*.rom
+*.ROM
+*.dsk
+*.img
+*.hfv
+*.dc42

@@ -1,0 +1,12 @@
+ClassicMac is distributed under the GNU General Public License, version 2.
+See LICENSE for the complete terms.
+
+Mini vMac 37.03 is by Paul C. Pratt and contributors. It includes
+code descended from vMac by Philip Cummins and contributions by
+Richard F. Bannister and others. Original notices are retained in
+core-native/src/main/minivmac, including COPYING.txt.
+https://www.gryphel.com/c/minivmac/beta.html
+
+ClassicMac requires a user-supplied Macintosh ROM. ClassicMac does not
+distribute Apple ROMs, system software, or disk images. Catalog references
+point to their respective archives.
