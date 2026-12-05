@@ -13,16 +13,17 @@ enum {
 };
 enum {
     CM_DISK_UNAVAILABLE = -1, CM_DISK_FULL = -2, CM_DISK_INVALID = -3,
-    CM_DISK_IN_USE = -4
+    CM_DISK_IN_USE = -4, CM_DISK_SHUTDOWN_REQUIRED = -5
 };
 
 enum {
     CM_RAM_PATCHED, CM_RAM_CHANGED, CM_RAM_OUT_OF_RANGE, CM_RAM_UNAVAILABLE
 };
 
-/* Each variant has private Mini vMac globals. The bridge calls it under one lock. */
+/* Each library owns its emulator globals. The bridge calls it under one lock. */
 typedef struct {
-    int (*start)(const char *rom_path);
+    int (*start)(const char *rom_path, int ram_kib);
+    int (*boot)(void);  /* Optional init after startup media have been attached. */
     void (*stop)(void);
     bool (*tick)(int64_t deadline);
     void (*pause)(void);
@@ -35,6 +36,7 @@ typedef struct {
     void (*release_input)(void);
     void (*speed)(int speed);
     void (*sound)(bool enabled);
+    int width, height, pixel_bytes, audio_rate;
     bool (*frame_pending)(void);
     bool (*frame)(uint8_t *pixels, bool force);
     size_t (*audio)(int16_t *samples, size_t limit);
@@ -47,6 +49,12 @@ typedef struct {
 
 typedef const ClassicMacCore *(*ClassicMacGetCoreFn)(void);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
 int64_t cm_monotonic_ns(void);
+#ifdef __cplusplus
+}
+#endif
 
 #endif

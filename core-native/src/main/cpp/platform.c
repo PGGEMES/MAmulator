@@ -96,7 +96,8 @@ static void reserve_memory(void) {
     EmulationReserveAlloc();
 }
 
-static int boot(const char *rom_path) {
+static int boot(const char *rom_path, int ram_kib) {
+    (void)ram_kib;
     if (!rom_path || !*rom_path || access(rom_path, R_OK) != 0) return CM_ROM_MISSING;
     ReserveAllocOffset = 0;
     ReserveAllocBigBlock = NULL;
@@ -578,6 +579,10 @@ static const ClassicMacCore core = {
     .release_input = release_input,
     .speed = set_speed,
     .sound = set_sound,
+    .width = CM_WIDTH,
+    .height = CM_HEIGHT,
+    .pixel_bytes = 1,
+    .audio_rate = 22255,
     .frame_pending = frame_pending,
     .frame = copy_frame,
     .audio = read_audio,

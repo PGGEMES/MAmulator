@@ -79,6 +79,9 @@ static const char *variant(int model, int ram) {
                 case 2048: return "libcm_se2048.so";
                 case 4096: return "libcm_se4096.so";
             }
+        case 5:
+            if (ram == 16384 || ram == 32768 || ram == 65536) return "libcm_quadra.so";
+            break;
     }
     return NULL;
 }
@@ -91,7 +94,7 @@ static void close_library(void) {
     guest_on = false;
 }
 
-static int start_core(const char *path, const char *name, bool start_paused) {
+static int start_core(const char *path, const char *name, int ram, bool start_paused) {
     if (core) return CM_BUSY;
     library = dlopen(name, RTLD_NOW | RTLD_LOCAL);
     if (!library) {
@@ -100,7 +103,8 @@ static int start_core(const char *path, const char *name, bool start_paused) {
     }
     ClassicMacGetCoreFn api = (ClassicMacGetCoreFn)dlsym(library, "ClassicMacGetCore");
     if (api) core = api();
-    int result = core ? core->start(path) : CM_INIT_FAILED;
+    int result = core ? core->start(path, ram) : CM_INIT_FAILED;
+    if (result == CM_OK && !start_paused && core->boot) result = core->boot();
     if (result == CM_OK) {
         paused = start_paused;
         guest_on = true;
@@ -119,10 +123,44 @@ JNI_METHOD(jint, startNative)(JNIEnv *env, jobject self, jstring path, jint mode
     const char *bytes = (*env)->GetStringUTFChars(env, path, NULL);
     if (!bytes) return CM_INIT_FAILED;
     pthread_mutex_lock(&lock);
-    int result = start_core(bytes, name, start_paused);
+    int result = start_core(bytes, name, ram, start_paused);
     pthread_mutex_unlock(&lock);
     (*env)->ReleaseStringUTFChars(env, path, bytes);
     return result;
+}
+
+JNI_METHOD(jint, finishBoot)(JNIEnv *env, jobject self) {
+    (void)env;
+    (void)self;
+    pthread_mutex_lock(&lock);
+    int result = CM_INIT_FAILED;
+    if (core && paused && !exiting) result = core->boot ? core->boot() : CM_OK;
+    pthread_mutex_unlock(&lock);
+    return result;
+}
+
+JNI_METHOD(jintArray, frameFormatNative)(JNIEnv *env, jobject self) {
+    (void)self;
+    jint dimensions[3] = {0};
+    pthread_mutex_lock(&lock);
+    if (core && !exiting) {
+        dimensions[0] = core->width;
+        dimensions[1] = core->height;
+        dimensions[2] = core->pixel_bytes;
+    }
+    pthread_mutex_unlock(&lock);
+    jintArray result = (*env)->NewIntArray(env, 3);
+    if (result) (*env)->SetIntArrayRegion(env, result, 0, 3, dimensions);
+    return result;
+}
+
+JNI_METHOD(jint, audioRate)(JNIEnv *env, jobject self) {
+    (void)env;
+    (void)self;
+    pthread_mutex_lock(&lock);
+    jint rate = core && !exiting ? core->audio_rate : 0;
+    pthread_mutex_unlock(&lock);
+    return rate;
 }
 
 JNI_METHOD(void, stop)(JNIEnv *env, jobject self) {
@@ -264,10 +302,11 @@ JNI_METHOD(jboolean, hasFrameChanges)(JNIEnv *env, jobject self) {
 JNI_METHOD(jlong, copyFrame)(JNIEnv *env, jobject self, jobject buffer, jlong previous) {
     (void)self;
     uint8_t *pixels = (*env)->GetDirectBufferAddress(env, buffer);
-    if (!pixels || (*env)->GetDirectBufferCapacity(env, buffer) < CM_WIDTH * CM_HEIGHT) return 0;
+    if (!pixels) return 0;
+    const jlong capacity = (*env)->GetDirectBufferCapacity(env, buffer);
     pthread_mutex_lock(&lock);
     jlong result = 0;
-    if (core && !exiting) {
+    if (core && !exiting && capacity >= (jlong)core->width * core->height * core->pixel_bytes) {
         if (core->frame(pixels, previous != frame_sequence || previous == 0)) frame_sequence++;
         result = frame_sequence;
     }
@@ -341,7 +380,7 @@ JNI_METHOD(jbyteArray, saveState)(JNIEnv *env, jobject self) {
     (void)self;
     size_t length = 0;
     pthread_mutex_lock(&lock);
-    uint8_t *data = core && paused && guest_on && !exiting ? core->save(&length) : NULL;
+    uint8_t *data = core && core->save && paused && guest_on && !exiting ? core->save(&length) : NULL;
     pthread_mutex_unlock(&lock);
     if (!data) return NULL;
     jbyteArray bytes = (*env)->NewByteArray(env, (jsize)length);
@@ -356,7 +395,7 @@ JNI_METHOD(jboolean, restoreState)(JNIEnv *env, jobject self, jbyteArray bytes) 
     jbyte *data = (*env)->GetByteArrayElements(env, bytes, NULL);
     if (!data) return false;
     pthread_mutex_lock(&lock);
-    bool result = core && paused && guest_on && !exiting &&
+    bool result = core && core->restore && paused && guest_on && !exiting &&
         core->restore((uint8_t *)data, (size_t)length);
     pthread_mutex_unlock(&lock);
     (*env)->ReleaseByteArrayElements(env, bytes, data, JNI_ABORT);

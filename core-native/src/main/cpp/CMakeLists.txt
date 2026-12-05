@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 cmake_minimum_required(VERSION 3.22.1)
-project(ClassicMac C)
+project(ClassicMac LANGUAGES C CXX)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_VISIBILITY_PRESET hidden)
@@ -25,3 +25,5 @@ endfunction()
 foreach(variant mac128 mac512 mac512e plus1024 plus2048 plus4096 se1024 se2048 se4096)
     add_mac(${variant})
 endforeach()
+
+add_subdirectory(basilisk2)
