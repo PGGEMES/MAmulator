@@ -61,4 +61,5 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.11.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+    implementation("androidx.compose.material:material-icons-extended")
 }
