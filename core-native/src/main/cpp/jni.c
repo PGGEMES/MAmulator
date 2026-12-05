@@ -146,7 +146,7 @@ JNI_METHOD(void, pause)(JNIEnv *env, jobject self, jboolean new_state) {
     (void)env;
     (void)self;
     pthread_mutex_lock(&lock);
-    if (core && paused != (bool)new_state) {
+    if (core && !exiting && paused != (bool)new_state) {
         paused = new_state;
         if (paused) core->pause();
         pthread_cond_signal(&wake);
@@ -207,7 +207,7 @@ JNI_METHOD(void, sendMouse)(JNIEnv *env, jobject self, jint x, jint y, jboolean 
     (void)env;
     (void)self;
     pthread_mutex_lock(&lock);
-    if (core && !paused && guest_on) core->mouse(x, y, relative, button);
+    if (core && !exiting && !paused && guest_on) core->mouse(x, y, relative, button);
     pthread_mutex_unlock(&lock);
 }
 
@@ -215,7 +215,7 @@ JNI_METHOD(void, sendKey)(JNIEnv *env, jobject self, jint code, jboolean down) {
     (void)env;
     (void)self;
     pthread_mutex_lock(&lock);
-    if (core && !paused && guest_on) core->key(code, down);
+    if (core && !exiting && !paused && guest_on) core->key(code, down);
     pthread_mutex_unlock(&lock);
 }
 
@@ -223,7 +223,7 @@ JNI_METHOD(void, releaseInput)(JNIEnv *env, jobject self) {
     (void)env;
     (void)self;
     pthread_mutex_lock(&lock);
-    if (core) core->release_input();
+    if (core && !exiting) core->release_input();
     pthread_mutex_unlock(&lock);
 }
 
@@ -231,7 +231,7 @@ JNI_METHOD(void, setSpeed)(JNIEnv *env, jobject self, jint speed) {
     (void)env;
     (void)self;
     pthread_mutex_lock(&lock);
-    if (core) core->speed(speed);
+    if (core && !exiting) core->speed(speed);
     pthread_mutex_unlock(&lock);
 }
 
@@ -239,7 +239,7 @@ JNI_METHOD(void, setSound)(JNIEnv *env, jobject self, jboolean enabled) {
     (void)env;
     (void)self;
     pthread_mutex_lock(&lock);
-    if (core) core->sound(enabled);
+    if (core && !exiting) core->sound(enabled);
     pthread_mutex_unlock(&lock);
 }
 

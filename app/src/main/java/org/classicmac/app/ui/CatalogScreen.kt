@@ -170,7 +170,7 @@ private fun CatalogCard(entry: CatalogEntry, model: ClassicMacViewModel, use: ()
             )
             if (entry.tags.isNotEmpty()) Text(entry.tags.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
 
-            if (active && work != null) {
+            if (active) {
                 val bytes = work.progress.getLong(PROGRESS_BYTES, 0)
                 val progress = (bytes.toFloat() / entry.size).coerceIn(0f, 1f)
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())

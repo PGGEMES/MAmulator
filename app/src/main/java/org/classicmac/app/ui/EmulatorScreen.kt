@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -194,6 +195,9 @@ private fun MenuAction(title: String, action: () -> Unit) =
 private fun MacKeyRow(playing: Boolean) {
     var sticky by remember { mutableStateOf(emptySet<Int>()) }
     LaunchedEffect(playing) { if (!playing) sticky = emptySet() }
+    DisposableEffect(Unit) {
+        onDispose { sticky.forEach { MachineCore.sendKey(it, false) } }
+    }
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),

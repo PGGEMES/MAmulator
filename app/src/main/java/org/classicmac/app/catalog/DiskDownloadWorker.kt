@@ -32,7 +32,7 @@ internal class DiskDownloadWorker(context: Context, params: WorkerParameters) : 
         }
 
         try {
-            download(url, hash, expected)
+            CatalogFiles.withDownload(hash) { download(url, hash, expected) }
             Result.success()
         } catch (error: CancellationException) {
             throw error
@@ -145,6 +145,7 @@ internal class DiskDownloadWorker(context: Context, params: WorkerParameters) : 
                     while (true) {
                         currentCoroutineContext().ensureActive()
                         val count = input.read(buffer)
+                        currentCoroutineContext().ensureActive()
                         if (count == -1) break
                         written += count
                         if (written > expected) throw CatalogDownloadException("Размер файла не совпадает с манифестом.")

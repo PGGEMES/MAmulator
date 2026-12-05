@@ -1045,7 +1045,7 @@ LOCALVAR blnr MyEvtQNeedRecover = falseblnr;
 LOCALFUNC MyEvtQEl * MyEvtQElPreviousIn(void)
 {
 	MyEvtQEl *p = NULL;
-	if (MyEvtQIn - MyEvtQOut != 0) {
+	if (MyEvtQIn != MyEvtQOut) {
 		p = &MyEvtQA[(MyEvtQIn - 1) & MyEvtQIMask];
 	}
 
@@ -1055,7 +1055,7 @@ LOCALFUNC MyEvtQEl * MyEvtQElPreviousIn(void)
 LOCALFUNC MyEvtQEl * MyEvtQElAlloc(void)
 {
 	MyEvtQEl *p = NULL;
-	if (MyEvtQIn - MyEvtQOut >= MyEvtQSz) {
+	if ((ui4r)(MyEvtQIn - MyEvtQOut) >= MyEvtQSz) {
 		MyEvtQNeedRecover = trueblnr;
 	} else {
 		p = &MyEvtQA[MyEvtQIn & MyEvtQIMask];

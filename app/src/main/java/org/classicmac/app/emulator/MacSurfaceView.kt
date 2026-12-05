@@ -8,6 +8,10 @@ import android.view.GestureDetector
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.findViewTreeLifecycleOwner
 import org.classicmac.app.data.MouseMode
 import org.classicmac.app.data.ScreenScale
 import org.classicmac.core.MachineCore
@@ -33,6 +37,20 @@ private fun viewport(width: Int, height: Int, scale: ScreenScale): Viewport {
 internal class MacSurfaceView(context: Context) : GLSurfaceView(context) {
     private val screen = MacRenderer()
     private var playing = false
+    private var lifecycle: Lifecycle? = null
+    private val surfaceObserver = object : DefaultLifecycleObserver {
+        override fun onResume(owner: LifecycleOwner) {
+            this@MacSurfaceView.onResume()
+            requestRender()
+            schedule()
+        }
+
+        override fun onPause(owner: LifecycleOwner) {
+            unschedule()
+            resetInput()
+            this@MacSurfaceView.onPause()
+        }
+    }
     private var scheduled = false
     private var mode = MouseMode.TRACKPAD
     private var drag = false
@@ -99,11 +117,15 @@ internal class MacSurfaceView(context: Context) : GLSurfaceView(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        lifecycle = findViewTreeLifecycleOwner()?.lifecycle
+        lifecycle?.addObserver(surfaceObserver)
         requestFocus()
         schedule()
     }
 
     override fun onDetachedFromWindow() {
+        lifecycle?.removeObserver(surfaceObserver)
+        lifecycle = null
         unschedule()
         resetInput()
         super.onDetachedFromWindow()

@@ -31,6 +31,7 @@ import org.classicmac.app.data.ThemeChoice
 internal fun SettingsScreen(settings: AppSettings, model: ClassicMacViewModel) {
     var url by rememberSaveable(settings.manifestUrl) { mutableStateOf(settings.manifestUrl) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
+    var document by rememberSaveable { mutableStateOf<AppDocument?>(null) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -68,7 +69,9 @@ internal fun SettingsScreen(settings: AppSettings, model: ClassicMacViewModel) {
             Text("Сохранить URL")
         }
         TextButton(onClick = { confirmClear = true }, enabled = !model.busy) { Text("Очистить кэш каталога") }
+        TextButton(onClick = { document = AppDocument.ABOUT }) { Text("О приложении") }
     }
+    document?.let { AboutDialog(it, model.log, { next -> document = next }, { document = null }) }
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },

@@ -58,7 +58,7 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
         private set
     private val emulator = MacSession(application, media, log)
     private val operations = Mutex()
-    private var foreground by mutableStateOf(false)
+    private var foregroundActive by mutableStateOf(false)
     private var checkpointing by mutableStateOf(false)
     private var nativePaused = true
 
@@ -89,7 +89,7 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
         private set
 
     val playing: Boolean
-        get() = running?.let { foreground && showMachine && !it.manualPause && !checkpointing } == true
+        get() = running?.let { foregroundActive && showMachine && !it.manualPause && !checkpointing } == true
 
     init {
         viewModelScope.launch {
@@ -147,12 +147,12 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
     }
 
     fun setForeground(value: Boolean) {
-        foreground = value
+        foregroundActive = value
         syncPause()
         if (!value && running != null) {
             viewModelScope.launch {
                 operations.withLock {
-                    if (!foreground) running?.profile?.let { saveCheckpoint(it) }
+                    if (!foregroundActive) running?.profile?.let { saveCheckpoint(it) }
                 }
             }
         }

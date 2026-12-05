@@ -10,3 +10,8 @@ https://www.gryphel.com/c/minivmac/beta.html
 ClassicMac requires a user-supplied Macintosh ROM. ClassicMac does not
 distribute Apple ROMs, system software, or disk images. Catalog references
 point to their respective archives.
+
+AndroidX, Jetpack Compose, Material 3, Kotlin, kotlinx.serialization,
+and OkHttp are distributed under the Apache License, Version 2.0.
+https://www.apache.org/licenses/LICENSE-2.0
+Their upstream distributions carry the applicable copyright notices.

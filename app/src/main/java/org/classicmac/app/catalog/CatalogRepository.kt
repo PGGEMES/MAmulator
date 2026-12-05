@@ -129,6 +129,7 @@ internal class CatalogRepository(private val context: Context) {
 internal object CatalogFiles {
     val lock = Mutex()
     private var generation = 0L
+    private val downloadLocks = Array(16) { Mutex() }
 
     fun directory(context: Context) = File(context.cacheDir, "catalog")
     fun workName(entry: CatalogEntry) = "classicmac.catalog.${entry.sha256.lowercase()}"
@@ -139,6 +140,9 @@ internal object CatalogFiles {
     }
 
     suspend fun epoch(): Long = lock.withLock { generation }
+
+    suspend fun <T> withDownload(hash: String, action: suspend () -> T): T =
+        downloadLocks[(hash.hashCode() and Int.MAX_VALUE) % downloadLocks.size].withLock { action() }
 
     suspend fun <T> current(epoch: Long, action: () -> T): T = lock.withLock {
         if (epoch != generation) throw IOException("Кэш каталога был очищен.")

@@ -4,6 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+val stageLicenseAssets = tasks.register<Sync>("stageLicenseAssets") {
+    into(layout.buildDirectory.dir("generated/license-assets/licenses"))
+    from(rootProject.files("LICENSE", "NOTICE"))
+}
+
 android {
     namespace = "org.classicmac.app"
     compileSdk = 37
@@ -16,14 +21,31 @@ android {
         versionName = "0.1.0"
     }
 
-    buildFeatures { compose = true }
-    sourceSets.getByName("main").assets.srcDir(rootProject.file("catalog"))
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    sourceSets.getByName("main").assets.directories.add(rootProject.file("catalog").path)
+    sourceSets.getByName("main").assets.directories.add(
+        layout.buildDirectory.dir("generated/license-assets").get().asFile.path,
+    )
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+tasks.named("preBuild") { dependsOn(stageLicenseAssets) }
 
 dependencies {
     implementation(project(":core-native"))
