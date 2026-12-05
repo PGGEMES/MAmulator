@@ -61,6 +61,7 @@ internal fun EmulatorScreen(
     settings: AppSettings,
     model: ClassicMacViewModel,
     rotate: () -> Unit,
+    showCatalog: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     var dialog by rememberSaveable { mutableStateOf<MachineDialog?>(null) }
@@ -82,6 +83,7 @@ internal fun EmulatorScreen(
                         MenuAction(if (running.manualPause) "Продолжить" else "Пауза") { menu = false; model.togglePause() }
                         MenuAction("Скорость · ${running.profile.speed.label}") { menu = false; dialog = MachineDialog.SPEED }
                         MenuAction("Диски") { menu = false; dialog = MachineDialog.DISKS }
+                        MenuAction("Каталог образов") { menu = false; showCatalog() }
                         MenuAction("Масштаб и мышь") { menu = false; dialog = MachineDialog.DISPLAY }
                         MenuAction("Повернуть экран") { menu = false; rotate() }
                         MenuAction("Перезапуск") { menu = false; dialog = MachineDialog.RESTART }

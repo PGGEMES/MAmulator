@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ClassicMac catalog",
+  "type": "object",
+  "required": ["version", "entries"],
+  "properties": {
+    "version": { "const": 1 },
+    "entries": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "archiveUrl": {
+      "type": "string",
+      "maxLength": 2000,
+      "pattern": "^https://([a-z0-9-]+\\.)*(archive\\.org|macintoshgarden\\.org)(/|$)"
+    },
+    "entry": {
+      "type": "object",
+      "required": ["id", "title", "systemVersion", "type", "format", "models", "size", "url", "sha256", "source", "tags"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "systemVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "type": { "enum": ["system", "application", "tour"] },
+        "format": { "enum": ["400K", "800K", "HFV"] },
+        "models": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["mac128", "mac512", "mac512e", "plus", "se"] }
+        },
+        "size": { "type": "integer", "minimum": 1536, "maximum": 536870912 },
+        "url": { "anyOf": [{ "$ref": "#/$defs/archiveUrl" }, { "const": "TODO" }] },
+        "sha256": { "type": "string", "pattern": "^([0-9a-fA-F]{64}|TODO)$" },
+        "source": { "$ref": "#/$defs/archiveUrl" },
+        "tags": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "minimumRamKiB": { "type": "integer", "minimum": 0, "maximum": 4096 }
+      }
+    }
+  }
+}

@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
@@ -19,10 +20,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.classicmac.app.catalog.CatalogEntry
+import org.classicmac.app.catalog.CatalogRepository
+import org.classicmac.app.catalog.isHttps
 import org.classicmac.app.data.AppLog
 import org.classicmac.app.data.AppSettings
 import org.classicmac.app.data.DiskRef
-import org.classicmac.app.data.MacModel
 import org.classicmac.app.data.MachineProfile
 import org.classicmac.app.data.MediaFiles
 import org.classicmac.app.data.Preferences
@@ -38,10 +42,20 @@ internal data class ActiveMachine(
     val manualPause: Boolean = false,
 )
 
+internal data class CatalogState(
+    val entries: List<CatalogEntry> = emptyList(),
+    val loading: Boolean = false,
+    val notice: String? = null,
+)
+
 internal class ClassicMacViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = Preferences(application)
     private val media = MediaFiles(application)
     val log = AppLog(application)
+    val catalog = CatalogRepository(application)
+    private var catalogJob: Job? = null
+    var catalogState by mutableStateOf(CatalogState())
+        private set
     private val emulator = MacSession(application, media, log)
     private val operations = Mutex()
     private var foreground by mutableStateOf(false)
@@ -301,6 +315,76 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
         withContext(Dispatchers.IO) { emulator.discardCheckpoint(updated) }
         checkpoints = checkpoints - updated.id
     }
+
+    fun showError(text: String, error: Throwable? = null) = report(text, error)
+
+    fun refreshCatalog(url: String = settings.value.manifestUrl) {
+        catalogJob?.cancel()
+        catalogState = CatalogState(loading = true)
+        catalogJob = viewModelScope.launch {
+            try {
+                val local = withContext(Dispatchers.IO) { catalog.cached(url) }
+                catalogState = CatalogState(local.entries, loading = url.isNotEmpty())
+                if (url.isNotEmpty()) {
+                    val remote = withContext(Dispatchers.IO) { catalog.fetch(url) }
+                    catalogState = CatalogState(remote.entries)
+                }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                catalogState = catalogState.copy(
+                    loading = false,
+                    notice = if (catalogState.entries.isNotEmpty()) "Манифест недоступен. Показан сохранённый каталог."
+                    else "Не удалось прочитать каталог.",
+                )
+                log.write("Ошибка манифеста", error)
+            }
+        }
+    }
+
+    fun setManifestUrl(text: String) {
+        val url = text.trim()
+        val parsed = url.takeIf { it.length <= 2000 }?.toHttpUrlOrNull()?.takeIf(::isHttps)
+        if (url.isNotEmpty() && parsed == null) {
+            report("Укажите HTTPS-адрес манифеста.")
+            return
+        }
+        changeSettings { it.copy(manifestUrl = parsed?.toString().orEmpty()) }
+    }
+
+    fun clearCatalogCache() = perform("Не удалось очистить кэш.") {
+        catalogJob?.cancel()
+        withContext(Dispatchers.IO) { catalog.clear() }
+        catalogState = CatalogState()
+        report("Кэш каталога очищен.")
+    }
+
+    fun downloadCatalogImage(entry: CatalogEntry) {
+        try {
+            catalog.enqueue(entry)
+        } catch (error: Exception) {
+            report("Не удалось запустить скачивание.", error)
+        }
+    }
+
+    fun useCatalogImage(entry: CatalogEntry, profile: MachineProfile? = null) =
+        perform("Не удалось использовать образ.") {
+            val current = profile?.let { selected -> preferences.profiles.first().find { it.id == selected.id } }
+            if (profile != null) require(current != null && entry.supports(current)) { "Выберите совместимую машину." }
+            val disk = withContext(Dispatchers.IO) {
+                catalog.useImage(entry) { media.copyCatalogDisk(it, entry.title, entry.format) }
+            }
+            if (current != null) {
+                addDisk(current, disk)
+            } else {
+                val mac = entry.models.first { it.defaultRam >= entry.minimumRamKiB }
+                editor = MachineProfile(
+                    name = "${mac.label} · ${entry.title}".take(80),
+                    model = mac,
+                    ram = mac.defaultRam,
+                    disks = listOf(disk),
+                )
+            }
+        }
 
     fun changeSettings(change: (AppSettings) -> AppSettings) {
         viewModelScope.launch {

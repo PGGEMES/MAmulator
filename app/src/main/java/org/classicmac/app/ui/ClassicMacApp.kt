@@ -43,7 +43,7 @@ import org.classicmac.app.ClassicMacViewModel
 import org.classicmac.app.data.ThemeChoice
 
 private enum class HomeTab(val title: String) {
-    MACHINES("Мои машины"), SETTINGS("Настройки")
+    MACHINES("Мои машины"), CATALOG("Каталог"), SETTINGS("Настройки")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -114,7 +114,10 @@ internal fun ClassicMacApp(activity: Activity, model: ClassicMacViewModel, rotat
                 when {
                     !model.ready -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     editor != null -> MachineEditor(editor, model)
-                    running != null && showMac -> EmulatorScreen(running, settings, model, rotate)
+                    running != null && showMac -> EmulatorScreen(running, settings, model, rotate) {
+                        tab = HomeTab.CATALOG
+                        model.showOverview()
+                    }
                     else -> Column(Modifier.fillMaxSize()) {
                         SecondaryTabRow(selectedTabIndex = tab.ordinal) {
                             HomeTab.entries.forEach { item ->
@@ -127,6 +130,7 @@ internal fun ClassicMacApp(activity: Activity, model: ClassicMacViewModel, rotat
                         }
                         when (tab) {
                             HomeTab.MACHINES -> MachinesScreen(profiles, model)
+                            HomeTab.CATALOG -> CatalogScreen(settings.manifestUrl, profiles, model)
                             HomeTab.SETTINGS -> SettingsScreen(settings, model)
                         }
                     }
