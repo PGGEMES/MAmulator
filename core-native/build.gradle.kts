@@ -9,6 +9,11 @@ android {
 
     defaultConfig {
         minSdk = 26
+        externalNativeBuild {
+            cmake {
+                 arguments += "-DANDROID_STL=c++_static"
+            }
+         }
         consumerProguardFiles("consumer-rules.pro")
         ndk { abiFilters += providers.gradleProperty("classicMac.abis").get().split(",") }
     }
