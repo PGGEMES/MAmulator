@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ClassicMac"
+rootProject.name = "MAmulator"
 include(":app", ":core-native")

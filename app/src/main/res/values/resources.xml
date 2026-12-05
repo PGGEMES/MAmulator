@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">ClassicMac</string>
+    <string name="app_name">MAmulator</string>
     <color name="icon_background">#272641</color>
     <style name="Theme.ClassicMac" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#141318</item>

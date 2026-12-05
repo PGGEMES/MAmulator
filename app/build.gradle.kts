@@ -19,8 +19,8 @@ android {
         minSdk = 26
         targetSdk = 37
         ndk { abiFilters += providers.gradleProperty("classicMac.abis").get().split(",") }
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "1.0"
     }
 
     buildFeatures {

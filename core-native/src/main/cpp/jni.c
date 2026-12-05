@@ -95,7 +95,7 @@ static int start_core(const char *path, const char *name, bool start_paused) {
     if (core) return CM_BUSY;
     library = dlopen(name, RTLD_NOW | RTLD_LOCAL);
     if (!library) {
-        __android_log_print(ANDROID_LOG_ERROR, "ClassicMac", "Loading %s: %s", name, dlerror());
+        __android_log_print(ANDROID_LOG_ERROR, "MAmulator", "Loading %s: %s", name, dlerror());
         return CM_INIT_FAILED;
     }
     ClassicMacGetCoreFn api = (ClassicMacGetCoreFn)dlsym(library, "ClassicMacGetCore");

@@ -13,11 +13,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.classicmac.app.BuildConfig
+import org.classicmac.app.R
 import org.classicmac.app.data.AppLog
 
 internal enum class AppDocument(val title: String) {
@@ -27,11 +29,12 @@ internal enum class AppDocument(val title: String) {
 @Composable
 internal fun AboutDialog(page: AppDocument, log: AppLog, select: (AppDocument) -> Unit, close: () -> Unit) {
     val assets = LocalContext.current.assets
+    val name = stringResource(R.string.app_name)
     val content by produceState("", page) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 when (page) {
-                    AppDocument.ABOUT -> "ClassicMac ${BuildConfig.VERSION_NAME}\nMini vMac 37.03"
+                    AppDocument.ABOUT -> "$name ${BuildConfig.VERSION_NAME}\nMini vMac 37.03"
                     AppDocument.GPL -> assets.open("licenses/LICENSE").bufferedReader().use { it.readText() }
                     AppDocument.NOTICE -> assets.open("licenses/NOTICE").bufferedReader().use { it.readText() }
                     AppDocument.LOG -> log.file.takeIf { it.isFile }?.readLines()?.takeLast(80)?.joinToString("\n")

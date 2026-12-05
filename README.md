@@ -1,4 +1,4 @@
-# ClassicMac
+# MAmulator
 
 Эмулятор ранних Macintosh для Android на базе Mini vMac 37.03. Приложение
 запускает совместимые версии System 1.x–7.x на Mac 128K, 512K, 512Ke, Plus и SE.
@@ -7,6 +7,9 @@ ROM импортируется владельцем устройства чер�
 метаданные каталога.
 
 ## Сборка
+
+Debug APK версии 1.0 публикуется на GitHub.
+[Релизы MAmulator](https://github.com/PGGEMES/MAemulator/releases)
 
 Понадобятся JDK 17 или новее, Android SDK с платформой 37.0, Build Tools
 36.0.0, NDK r29 и CMake 3.22.1. Укажите путь к SDK через `ANDROID_HOME` или
@@ -79,5 +82,5 @@ OpenGL ES 2 выводит монохромный кадр 512×342 через `
 Конфигурации сборки получены из официального архива Gryphel.
 [Инструкция по генерации](core-native/UPSTREAM.md)
 
-ClassicMac и Mini vMac распространяются по GPLv2.
+MAmulator и Mini vMac распространяются по GPLv2.
 [Лицензия](LICENSE) · [Уведомления об авторах и зависимостях](NOTICE)

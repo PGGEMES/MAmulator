@@ -37,9 +37,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.classicmac.app.ClassicMacViewModel
+import org.classicmac.app.R
 import org.classicmac.app.data.ThemeChoice
 
 private enum class HomeTab(val title: String) {
@@ -101,7 +103,7 @@ internal fun ClassicMacApp(activity: Activity, model: ClassicMacViewModel, rotat
                         },
                     )
                     !showMac -> TopAppBar(
-                        title = { Text("ClassicMac") },
+                        title = { Text(stringResource(R.string.app_name)) },
                         actions = {
                             if (running != null) TextButton(model::returnToMachine) { Text("К машине") }
                         },

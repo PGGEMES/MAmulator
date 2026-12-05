@@ -10,14 +10,14 @@ class AppLog(context: Context) {
     val file = File(context.filesDir, "classicmac.log")
 
     fun write(message: String, error: Throwable? = null) {
-        if (error == null) Log.i("ClassicMac", message) else Log.w("ClassicMac", message, error)
+        if (error == null) Log.i("MAmulator", message) else Log.w("MAmulator", message, error)
         synchronized(fileLock) {
             try {
                 val detail = error?.let { " (${it.javaClass.simpleName})" }.orEmpty()
                 val line = "${Instant.now()} $message$detail\n"
                 if (file.length() >= 512 * 1024) file.writeText(line) else file.appendText(line)
             } catch (error: IOException) {
-                Log.w("ClassicMac", "Log file unavailable", error)
+                Log.w("MAmulator", "Log file unavailable", error)
             }
         }
     }
