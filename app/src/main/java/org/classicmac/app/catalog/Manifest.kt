@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.classicmac.app.data.DiskFormat
-import org.classicmac.app.data.MAX_CD_IMAGE_SIZE
+import org.classicmac.app.data.MAX_QUADRA_IMAGE_SIZE
 import org.classicmac.app.data.MAX_IMAGE_SIZE
 import org.classicmac.app.data.MacModel
 import org.classicmac.app.data.MachineProfile
@@ -51,7 +51,10 @@ internal data class CatalogEntry(
         profile.model in models && profile.ram >= minimumRamKiB
 
     fun validate() {
-        val maximum = if (format == DiskFormat.CD) MAX_CD_IMAGE_SIZE else MAX_IMAGE_SIZE
+        val maximum = when (format) {
+            DiskFormat.CD, DiskFormat.HARD_DISK -> MAX_QUADRA_IMAGE_SIZE
+            else -> MAX_IMAGE_SIZE
+        }
         require(id.matches(Regex("[a-z0-9][a-z0-9_-]{0,79}")) && title.isNotBlank() && title.length <= 160 &&
             systemVersion.isNotBlank() && systemVersion.length <= 32 && models.isNotEmpty() &&
             models.distinct().size == models.size && models.all(format::supports) &&
