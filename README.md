@@ -9,8 +9,10 @@ ROM импортируется владельцем устройства чер�
 
 ## Сборка
 
-Debug APK публикуется на GitHub.
-[Релизы MAmulator](https://github.com/PGGEMES/MAemulator/releases)
+GitHub Actions собирает Debug APK после push в `main` или ручного запуска
+через **Run workflow**. Скачайте `MAmulator-debug` в разделе **Artifacts**
+завершённой сборки.
+[Debug APK в GitHub Actions](https://github.com/PGGEMES/MAemulator/actions/workflows/debug-apk.yml)
 
 Понадобятся JDK 17 или новее, Android SDK с платформой 37.0, Build Tools
 36.0.0, NDK r29 и CMake 3.22.1. Укажите путь к SDK через `ANDROID_HOME` или
