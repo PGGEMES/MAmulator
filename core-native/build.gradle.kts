@@ -10,7 +10,7 @@ android {
     defaultConfig {
         minSdk = 26
         consumerProguardFiles("consumer-rules.pro")
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        ndk { abiFilters += providers.gradleProperty("classicMac.abis").get().split(",") }
     }
 
     externalNativeBuild {
