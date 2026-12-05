@@ -5,7 +5,7 @@ plugins {
 android {
     namespace = "org.classicmac.core"
     compileSdk = 37
-    ndkVersion = "29.0.14206865"
+    ndkVersion = providers.gradleProperty("classicMac.ndkVersion").get()
 
     defaultConfig {
         minSdk = 26

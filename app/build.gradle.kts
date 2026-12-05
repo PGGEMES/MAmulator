@@ -12,6 +12,7 @@ val stageLicenseAssets = tasks.register<Sync>("stageLicenseAssets") {
 android {
     namespace = "org.classicmac.app"
     compileSdk = 37
+    ndkVersion = providers.gradleProperty("classicMac.ndkVersion").get()
 
     defaultConfig {
         applicationId = "org.classicmac.app"
