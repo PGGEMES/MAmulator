@@ -7,6 +7,11 @@ Richard F. Bannister and others. Original notices are retained in
 core-native/src/main/minivmac, including COPYING.txt.
 https://www.gryphel.com/c/minivmac/beta.html
 
+Basilisk II is by Christian Bauer and contributors and includes the UAE
+68k interpreter. Basilisk II is available under GPL version 2 or later.
+Original notices and the license are retained in core-native/src/main/basilisk2.
+https://github.com/cebix/macemu/tree/0fc600a0ea8424130dbde627f6f3f752a229e978/BasiliskII
+
 MAmulator requires a user-supplied Macintosh ROM. MAmulator does not
 distribute Apple ROMs, system software, or disk images. Catalog references
 point to their respective archives.
