@@ -80,6 +80,7 @@ data class AppSettings(
     val dynamicColor: Boolean = true,
     val linearFilter: Boolean = false,
     val sound: Boolean = true,
+    val volumeKeysMouse: Boolean = false,
     val mouse: MouseMode = MouseMode.TRACKPAD,
     val scale: ScreenScale = ScreenScale.INTEGER,
     val manifestUrl: String = "",

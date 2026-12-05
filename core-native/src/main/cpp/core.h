@@ -27,6 +27,7 @@ typedef struct {
     const char *(*disk_path)(int slot);
     void (*mouse)(int x, int y, bool relative, int button);
     void (*key)(int code, bool down);
+    bool (*type_key)(int code, bool shifted);
     void (*release_input)(void);
     void (*speed)(int speed);
     void (*sound)(bool enabled);

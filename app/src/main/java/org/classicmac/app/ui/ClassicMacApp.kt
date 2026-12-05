@@ -1,11 +1,11 @@
 package org.classicmac.app.ui
 
-import android.app.Activity
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -41,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.classicmac.app.ClassicMacViewModel
+import org.classicmac.app.MainActivity
 import org.classicmac.app.R
 import org.classicmac.app.data.ThemeChoice
 
@@ -50,7 +51,7 @@ private enum class HomeTab(val title: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ClassicMacApp(activity: Activity, model: ClassicMacViewModel, rotate: () -> Unit) {
+internal fun ClassicMacApp(activity: MainActivity, model: ClassicMacViewModel, rotate: () -> Unit) {
     val profiles by model.profiles.collectAsStateWithLifecycle()
     val settings by model.settings.collectAsStateWithLifecycle()
     val dark = when (settings.theme) {
@@ -81,14 +82,10 @@ internal fun ClassicMacApp(activity: Activity, model: ClassicMacViewModel, rotat
         }
         val editor = model.editor
         val running = model.running
-        BackHandler(enabled = editor != null || running != null) {
-            when {
-                editor != null -> model.closeEditor()
-                model.showMachine -> model.stopMachine(save = true)
-                else -> model.returnToMachine()
-            }
-        }
         val showMac = running != null && model.showMachine
+        BackHandler(enabled = editor != null || (running != null && !showMac)) {
+            if (editor != null) model.closeEditor() else model.returnToMachine()
+        }
         Scaffold(
             topBar = {
                 when {
@@ -112,11 +109,11 @@ internal fun ClassicMacApp(activity: Activity, model: ClassicMacViewModel, rotat
             },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { insets ->
-            Box(Modifier.fillMaxSize().padding(insets)) {
+            Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
                 when {
                     !model.ready -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     editor != null -> MachineEditor(editor, model)
-                    running != null && showMac -> EmulatorScreen(running, settings, model, rotate) {
+                    running != null && showMac -> EmulatorScreen(activity, running, settings, model, rotate) {
                         tab = HomeTab.CATALOG
                         model.showOverview()
                     }

@@ -34,6 +34,7 @@ object MachineCore {
     external fun mountedDisks(): Array<String?>
     external fun sendMouse(x: Int, y: Int, relative: Boolean, button: Int = -1)
     external fun sendKey(macKey: Int, down: Boolean)
+    external fun typeKey(macKey: Int, shifted: Boolean): Boolean
     external fun releaseInput()
     external fun setSpeed(speed: Int)
     external fun setSound(enabled: Boolean)

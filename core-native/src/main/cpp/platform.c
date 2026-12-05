@@ -325,6 +325,28 @@ static void key(int code, bool down) {
     if (code >= 0 && code < 128) Keyboard_UpdateKeyMap((ui3r)code, down);
 }
 
+static bool key_is_down(int code) {
+    const ui3b *key_bytes = (const ui3b *)theKeys;
+    return (key_bytes[code / 8] & (1 << (code & 7))) != 0;
+}
+
+static bool type_key(int code, bool shifted) {
+    if (code < 0 || code >= 128 || code == MKC_Shift ||
+        key_is_down(code) || MyEvtQNeedRecover) return false;
+
+    bool add_shift = shifted && !key_is_down(MKC_Shift);
+    unsigned int queued = (ui4r)(MyEvtQIn - MyEvtQOut);
+    unsigned int events = add_shift ? 4 : 2;
+    /* Leave room for mouse events and physical modifier releases. */
+    if (queued + events > MyEvtQSz - 4) return false;
+
+    if (add_shift) key(MKC_Shift, true);
+    key(code, true);
+    key(code, false);
+    if (add_shift) key(MKC_Shift, false);
+    return true;
+}
+
 static void release_input(void) {
     MyEvtQTryRecoverFromFull();
 }
@@ -529,6 +551,7 @@ static const ClassicMacCore core = {
     .disk_path = disk_path,
     .mouse = mouse,
     .key = key,
+    .type_key = type_key,
     .release_input = release_input,
     .speed = set_speed,
     .sound = set_sound,

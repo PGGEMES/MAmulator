@@ -53,6 +53,9 @@ internal fun SettingsScreen(settings: AppSettings, model: ClassicMacViewModel) {
         ChoiceButton("Мышь", settings.mouse, MouseMode.entries, { it.label }) { value ->
             model.changeSettings { it.copy(mouse = value) }
         }
+        SettingToggle("Клавиши громкости для мыши", settings.volumeKeysMouse) { value ->
+            model.changeSettings { it.copy(volumeKeysMouse = value) }
+        }
         ChoiceButton("Масштаб", settings.scale, ScreenScale.entries, { it.label }) { value ->
             model.changeSettings { it.copy(scale = value) }
         }

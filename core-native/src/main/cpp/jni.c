@@ -219,6 +219,15 @@ JNI_METHOD(void, sendKey)(JNIEnv *env, jobject self, jint code, jboolean down) {
     pthread_mutex_unlock(&lock);
 }
 
+JNI_METHOD(jboolean, typeKey)(JNIEnv *env, jobject self, jint code, jboolean shifted) {
+    (void)env;
+    (void)self;
+    pthread_mutex_lock(&lock);
+    bool typed = core && !exiting && !paused && guest_on && core->type_key(code, shifted);
+    pthread_mutex_unlock(&lock);
+    return typed;
+}
+
 JNI_METHOD(void, releaseInput)(JNIEnv *env, jobject self) {
     (void)env;
     (void)self;

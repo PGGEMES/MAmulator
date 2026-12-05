@@ -10,6 +10,9 @@ internal const val MAC_LEFT = 0x7B
 internal const val MAC_RIGHT = 0x7C
 internal const val MAC_DOWN = 0x7D
 internal const val MAC_UP = 0x7E
+internal const val MAC_BACKSPACE = 0x33
+internal const val MAC_FORWARD_DELETE = 0x75
+internal const val MAC_RETURN = 0x24
 
 // Android's A–Z and 0–9 key codes are contiguous. The Mac matrix is physical.
 private val letters = intArrayOf(
@@ -36,10 +39,10 @@ internal fun macKey(keyCode: Int): Int? = when (keyCode) {
     AndroidKey.KEYCODE_CAPS_LOCK -> 0x39
     AndroidKey.KEYCODE_ESCAPE -> MAC_ESCAPE
     AndroidKey.KEYCODE_SPACE -> 0x31
-    AndroidKey.KEYCODE_ENTER, AndroidKey.KEYCODE_DPAD_CENTER -> 0x24
+    AndroidKey.KEYCODE_ENTER, AndroidKey.KEYCODE_DPAD_CENTER -> MAC_RETURN
     AndroidKey.KEYCODE_NUMPAD_ENTER -> 0x4C
-    AndroidKey.KEYCODE_DEL -> 0x33
-    AndroidKey.KEYCODE_FORWARD_DEL -> 0x75
+    AndroidKey.KEYCODE_DEL -> MAC_BACKSPACE
+    AndroidKey.KEYCODE_FORWARD_DEL -> MAC_FORWARD_DELETE
     AndroidKey.KEYCODE_TAB -> 0x30
     AndroidKey.KEYCODE_MOVE_HOME -> 0x73
     AndroidKey.KEYCODE_MOVE_END -> 0x77
@@ -64,4 +67,27 @@ internal fun macKey(keyCode: Int): Int? = when (keyCode) {
     AndroidKey.KEYCODE_NUMPAD_DIVIDE -> 0x4B
     AndroidKey.KEYCODE_NUMPAD_EQUALS -> 0x51
     else -> null
+}
+
+internal data class MacKeyStroke(val key: Int, val shifted: Boolean = false)
+
+private const val plainPunctuation = "`-=[]\\;',./"
+private const val shiftedPunctuation = "~_+{}|:\"<>?"
+private const val shiftedNumbers = ")!@#$%^&*("
+private val punctuationKeys = intArrayOf(0x32, 0x1B, 0x18, 0x21, 0x1E, 0x2A, 0x29, 0x27, 0x2B, 0x2F, 0x2C)
+
+internal fun macTextStroke(character: Char): MacKeyStroke? {
+    return when (character) {
+        in 'a'..'z' -> MacKeyStroke(letters[character - 'a'])
+        in 'A'..'Z' -> MacKeyStroke(letters[character - 'A'], shifted = true)
+        in '0'..'9' -> MacKeyStroke(numbers[character - '0'])
+        ' ', '\u00a0' -> MacKeyStroke(0x31)
+        '\t' -> MacKeyStroke(0x30)
+        '\n', '\r' -> MacKeyStroke(MAC_RETURN)
+        '\b' -> MacKeyStroke(MAC_BACKSPACE)
+        in plainPunctuation -> MacKeyStroke(punctuationKeys[plainPunctuation.indexOf(character)])
+        in shiftedPunctuation -> MacKeyStroke(punctuationKeys[shiftedPunctuation.indexOf(character)], shifted = true)
+        in shiftedNumbers -> MacKeyStroke(numbers[shiftedNumbers.indexOf(character)], shifted = true)
+        else -> null
+    }
 }

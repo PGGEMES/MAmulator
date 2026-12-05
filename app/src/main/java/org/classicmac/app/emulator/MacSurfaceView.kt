@@ -8,10 +8,14 @@ import android.view.GestureDetector
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.findViewTreeLifecycleOwner
+import org.classicmac.app.data.AppSettings
 import org.classicmac.app.data.MouseMode
 import org.classicmac.app.data.ScreenScale
 import org.classicmac.core.MachineCore
@@ -60,7 +64,11 @@ internal class MacSurfaceView(context: Context) : GLSurfaceView(context) {
     private var previousY = 0f
     private var remainderX = 0f
     private var remainderY = 0f
-    private var mouseDown = false
+    private var mouseButtons = 0
+    private var volumeKeysMouse = false
+    private val textInput = MacTextInput(this) {
+        playing && isAttachedToWindow && hasFocus() && hasWindowFocus()
+    }
     private val pressedHardware = mutableMapOf<Int, Int>()
     private val vsync = Choreographer.FrameCallback {
         scheduled = false
@@ -87,7 +95,7 @@ internal class MacSurfaceView(context: Context) : GLSurfaceView(context) {
             if (playing && touchAccepted && fingerDown) {
                 drag = true
                 if (mode == MouseMode.DIRECT) absolute(event.x, event.y)
-                button(true)
+                button(BUTTON_TOUCH, true)
             }
         }
     })
@@ -102,17 +110,59 @@ internal class MacSurfaceView(context: Context) : GLSurfaceView(context) {
         contentDescription = "Экран Macintosh"
     }
 
-    fun display(mouseMode: MouseMode, scale: ScreenScale, linear: Boolean, play: Boolean) {
-        if (mode != mouseMode) {
+    fun display(settings: AppSettings, play: Boolean) {
+        if (mode != settings.mouse) {
             resetInput()
-            mode = mouseMode
+            mode = settings.mouse
         }
-        screen.scale = scale
-        screen.linear = linear
-        if (playing && !play) resetInput()
+        if (volumeKeysMouse && !settings.volumeKeysMouse) {
+            updateMouseButtons(mouseButtons and (BUTTON_VOLUME_UP or BUTTON_VOLUME_DOWN).inv())
+        }
+        volumeKeysMouse = settings.volumeKeysMouse
+        screen.scale = settings.scale
+        screen.linear = settings.linearFilter
+        if (playing && !play) {
+            hideKeyboard()
+            resetInput()
+        }
         playing = play
         if (play) schedule() else unschedule()
         requestRender()
+    }
+
+    override fun onCheckIsTextEditor(): Boolean = true
+
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection =
+        textInput.connection(outAttrs)
+
+    fun showKeyboard() {
+        if (!playing || !requestFocus()) return
+        post {
+            if (playing && isAttachedToWindow && hasFocus()) {
+                context.getSystemService(InputMethodManager::class.java)
+                    ?.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
+    }
+
+    private fun hideKeyboard() {
+        val token = windowToken ?: return
+        context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(token, 0)
+    }
+
+    fun handleVolumeKey(event: KeyEvent): Boolean {
+        if (!playing || !volumeKeysMouse || !hasWindowFocus()) return false
+        val source = when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> BUTTON_VOLUME_UP
+            KeyEvent.KEYCODE_VOLUME_DOWN -> BUTTON_VOLUME_DOWN
+            else -> return false
+        }
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> button(source, true)
+            KeyEvent.ACTION_UP -> button(source, false)
+            else -> return false
+        }
+        return true
     }
 
     override fun onAttachedToWindow() {
@@ -126,6 +176,7 @@ internal class MacSurfaceView(context: Context) : GLSurfaceView(context) {
     override fun onDetachedFromWindow() {
         lifecycle?.removeObserver(surfaceObserver)
         lifecycle = null
+        hideKeyboard()
         unschedule()
         resetInput()
         super.onDetachedFromWindow()
@@ -139,8 +190,9 @@ internal class MacSurfaceView(context: Context) : GLSurfaceView(context) {
     private fun resetInput() {
         fingerDown = false
         touchAccepted = false
-        mouseDown = false
+        mouseButtons = 0
         drag = false
+        textInput.clear()
         pressedHardware.clear()
         if (playing) MachineCore.releaseInput()
     }
@@ -183,7 +235,7 @@ internal class MacSurfaceView(context: Context) : GLSurfaceView(context) {
         gestures.onTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
             fingerDown = false
-            if (drag) button(false)
+            if (drag) button(BUTTON_TOUCH, false)
             drag = false
             if (event.actionMasked == MotionEvent.ACTION_CANCEL) touchAccepted = false
         }
@@ -205,9 +257,10 @@ internal class MacSurfaceView(context: Context) : GLSurfaceView(context) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_BUTTON_PRESS -> {
                 requestFocus()
                 absolute(event.x, event.y)
-                button(true)
+                button(BUTTON_HARDWARE, true)
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_BUTTON_RELEASE, MotionEvent.ACTION_CANCEL -> button(false)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_BUTTON_RELEASE, MotionEvent.ACTION_CANCEL ->
+                button(BUTTON_HARDWARE, false)
             else -> return false
         }
         return true
@@ -237,17 +290,22 @@ internal class MacSurfaceView(context: Context) : GLSurfaceView(context) {
         if (dx != 0 || dy != 0) MachineCore.sendMouse(dx, dy, true)
     }
 
-    private fun button(down: Boolean) {
-        if (mouseDown == down) return
-        mouseDown = down
-        MachineCore.sendMouse(0, 0, true, if (down) 1 else 0)
+    private fun button(source: Int, down: Boolean) {
+        updateMouseButtons(if (down) mouseButtons or source else mouseButtons and source.inv())
+    }
+
+    private fun updateMouseButtons(next: Int) {
+        val wasDown = mouseButtons != 0
+        val isDown = next != 0
+        mouseButtons = next
+        if (wasDown != isDown) MachineCore.sendMouse(0, 0, true, if (isDown) 1 else 0)
     }
 
     private fun click(event: MotionEvent) {
         performClick()
         if (mode == MouseMode.DIRECT) absolute(event.x, event.y)
-        button(true)
-        button(false)
+        button(BUTTON_TOUCH, true)
+        button(BUTTON_TOUCH, false)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -264,6 +322,13 @@ internal class MacSurfaceView(context: Context) : GLSurfaceView(context) {
         val key = pressedHardware.remove(keyCode) ?: return super.onKeyUp(keyCode, event)
         if (playing && key !in pressedHardware.values) MachineCore.sendKey(key, false)
         return true
+    }
+
+    private companion object {
+        const val BUTTON_TOUCH = 1
+        const val BUTTON_HARDWARE = 2
+        const val BUTTON_VOLUME_UP = 4
+        const val BUTTON_VOLUME_DOWN = 8
     }
 }
 
