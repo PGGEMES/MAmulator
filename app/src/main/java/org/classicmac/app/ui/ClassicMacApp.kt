@@ -4,21 +4,24 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -37,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,8 +49,10 @@ import org.classicmac.app.MainActivity
 import org.classicmac.app.R
 import org.classicmac.app.data.ThemeChoice
 
-private enum class HomeTab(val title: String) {
-    MACHINES("Мои машины"), CATALOG("Каталог"), SETTINGS("Настройки")
+private enum class HomeTab(val title: String, val icon: ImageVector) {
+    MACHINES("Мои машины", Icons.Filled.Computer),
+    CATALOG("Каталог", Icons.Filled.Download),
+    SETTINGS("Настройки", Icons.Filled.Settings),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,6 +113,20 @@ internal fun ClassicMacApp(activity: MainActivity, model: ClassicMacViewModel, r
                     )
                 }
             },
+            bottomBar = {
+                if (model.ready && editor == null && !showMac) {
+                    NavigationBar {
+                        HomeTab.entries.forEach { item ->
+                            NavigationBarItem(
+                                selected = item == tab,
+                                onClick = { tab = item },
+                                icon = { Icon(item.icon, contentDescription = item.title) },
+                                label = { Text(item.title) },
+                            )
+                        }
+                    }
+                }
+            },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { insets ->
             Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
@@ -117,21 +137,10 @@ internal fun ClassicMacApp(activity: MainActivity, model: ClassicMacViewModel, r
                         tab = HomeTab.CATALOG
                         model.showOverview()
                     }
-                    else -> Column(Modifier.fillMaxSize()) {
-                        SecondaryTabRow(selectedTabIndex = tab.ordinal) {
-                            HomeTab.entries.forEach { item ->
-                                Tab(
-                                    selected = item == tab,
-                                    onClick = { tab = item },
-                                    text = { Text(item.title) },
-                                )
-                            }
-                        }
-                        when (tab) {
-                            HomeTab.MACHINES -> MachinesScreen(profiles, model)
-                            HomeTab.CATALOG -> CatalogScreen(settings.manifestUrl, profiles, model)
-                            HomeTab.SETTINGS -> SettingsScreen(settings, model)
-                        }
+                    else -> when (tab) {
+                        HomeTab.MACHINES -> MachinesScreen(profiles, model)
+                        HomeTab.CATALOG -> CatalogScreen(settings.manifestUrl, profiles, model)
+                        HomeTab.SETTINGS -> SettingsScreen(settings, model)
                     }
                 }
             }
