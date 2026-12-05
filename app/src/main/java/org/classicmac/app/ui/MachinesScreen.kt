@@ -46,12 +46,6 @@ import org.classicmac.app.data.Speed
 internal fun MachinesScreen(profiles: List<MachineProfile>, model: ClassicMacViewModel) {
     var deleting by remember { mutableStateOf<MachineProfile?>(null) }
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            Button(onClick = { model.edit() }, enabled = !model.busy) { Text("Новая машина") }
-        }
         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (profiles.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -59,7 +53,7 @@ internal fun MachinesScreen(profiles: List<MachineProfile>, model: ClassicMacVie
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(profiles, key = { it.id }) { profile ->
