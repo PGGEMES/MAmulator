@@ -30,6 +30,7 @@ typedef struct {
     void (*release_input)(void);
     void (*speed)(int speed);
     void (*sound)(bool enabled);
+    bool (*frame_pending)(void);
     bool (*frame)(uint8_t *pixels, bool force);
     size_t (*audio)(int16_t *samples, size_t limit);
     int (*warning)(void);

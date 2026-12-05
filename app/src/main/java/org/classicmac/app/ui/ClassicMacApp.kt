@@ -1,0 +1,154 @@
+package org.classicmac.app.ui
+
+import android.app.Activity
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.classicmac.app.ClassicMacViewModel
+import org.classicmac.app.data.ThemeChoice
+
+private enum class HomeTab(val title: String) {
+    MACHINES("Мои машины"), SETTINGS("Настройки")
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ClassicMacApp(activity: Activity, model: ClassicMacViewModel, rotate: () -> Unit) {
+    val profiles by model.profiles.collectAsStateWithLifecycle()
+    val settings by model.settings.collectAsStateWithLifecycle()
+    val dark = when (settings.theme) {
+        ThemeChoice.DARK -> true
+        ThemeChoice.LIGHT -> false
+        ThemeChoice.SYSTEM -> isSystemInDarkTheme()
+    }
+    val colors = when {
+        Build.VERSION.SDK_INT >= 31 && settings.dynamicColor && dark -> dynamicDarkColorScheme(activity)
+        Build.VERSION.SDK_INT >= 31 && settings.dynamicColor -> dynamicLightColorScheme(activity)
+        dark -> darkColorScheme(primary = Color(0xffbec6ff), secondary = Color(0xffc3c5e0))
+        else -> lightColorScheme(primary = Color(0xff515cb0), secondary = Color(0xff585d75))
+    }
+    SideEffect {
+        val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        controller.isAppearanceLightStatusBars = !dark
+        controller.isAppearanceLightNavigationBars = !dark
+    }
+    MaterialTheme(colorScheme = colors) {
+        var tab by rememberSaveable { mutableStateOf(HomeTab.MACHINES) }
+        val snackbar = remember { SnackbarHostState() }
+        val message = model.message
+        LaunchedEffect(message) {
+            if (message != null) {
+                snackbar.showSnackbar(message, withDismissAction = true)
+                model.clearMessage()
+            }
+        }
+        val editor = model.editor
+        val running = model.running
+        BackHandler(enabled = editor != null || running != null) {
+            when {
+                editor != null -> model.closeEditor()
+                model.showMachine -> model.stopMachine(save = true)
+                else -> model.returnToMachine()
+            }
+        }
+        val showMac = running != null && model.showMachine
+        Scaffold(
+            topBar = {
+                when {
+                    editor != null -> TopAppBar(
+                        title = { Text(if (profiles.any { it.id == editor.id }) "Изменить машину" else "Новая машина") },
+                        navigationIcon = { TextButton(model::closeEditor, enabled = !model.busy) { Text("Назад") } },
+                        actions = {
+                            TextButton(
+                                onClick = model::saveDraft,
+                                enabled = !model.busy && editor.name.isNotBlank() && editor.disks.size <= editor.model.drives,
+                            ) { Text("Сохранить") }
+                        },
+                    )
+                    !showMac -> TopAppBar(
+                        title = { Text("ClassicMac") },
+                        actions = {
+                            if (running != null) TextButton(model::returnToMachine) { Text("К машине") }
+                        },
+                    )
+                }
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { insets ->
+            Box(Modifier.fillMaxSize().padding(insets)) {
+                when {
+                    !model.ready -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    editor != null -> MachineEditor(editor, model)
+                    running != null && showMac -> EmulatorScreen(running, settings, model, rotate)
+                    else -> Column(Modifier.fillMaxSize()) {
+                        SecondaryTabRow(selectedTabIndex = tab.ordinal) {
+                            HomeTab.entries.forEach { item ->
+                                Tab(
+                                    selected = item == tab,
+                                    onClick = { tab = item },
+                                    text = { Text(item.title) },
+                                )
+                            }
+                        }
+                        when (tab) {
+                            HomeTab.MACHINES -> MachinesScreen(profiles, model)
+                            HomeTab.SETTINGS -> SettingsScreen(settings, model)
+                        }
+                    }
+                }
+            }
+        }
+        if (model.ready && !settings.onboarded && editor == null && running == null) {
+            AlertDialog(
+                onDismissRequest = { model.changeSettings { it.copy(onboarded = true) } },
+                title = { Text("Нужен свой ROM") },
+                text = { Text("Импортируйте ROM вашего Macintosh и добавьте образ загрузочного диска в профиль машины.") },
+                confirmButton = {
+                    Button(onClick = {
+                        model.changeSettings { it.copy(onboarded = true) }
+                        tab = HomeTab.MACHINES
+                        model.edit()
+                    }) { Text("Создать машину") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { model.changeSettings { it.copy(onboarded = true) } }) { Text("Позже") }
+                },
+            )
+        }
+    }
+}

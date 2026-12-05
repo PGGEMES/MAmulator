@@ -37,6 +37,7 @@ object MachineCore {
     external fun releaseInput()
     external fun setSpeed(speed: Int)
     external fun setSound(enabled: Boolean)
+    external fun hasFrameChanges(): Boolean
     external fun copyFrame(pixels: ByteBuffer, previousFrame: Long): Long
     external fun readAudio(samples: ShortArray): Int
     external fun takeWarning(): Int

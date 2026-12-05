@@ -162,6 +162,10 @@ GLOBALOSGLUPROC MyMoveBytes(anyp source, anyp target, si5b count) {
     memmove(target, source, (size_t)count);
 }
 
+static bool frame_pending(void) {
+    return frame_dirty;
+}
+
 static bool copy_frame(uint8_t *pixels, bool force) {
     if (!frame_dirty && !force) return false;
     for (size_t i = 0; i < (size_t)vMacScreenMonoNumBytes; i++) {
@@ -528,6 +532,7 @@ static const ClassicMacCore core = {
     .release_input = release_input,
     .speed = set_speed,
     .sound = set_sound,
+    .frame_pending = frame_pending,
     .frame = copy_frame,
     .audio = read_audio,
     .warning = take_warning,

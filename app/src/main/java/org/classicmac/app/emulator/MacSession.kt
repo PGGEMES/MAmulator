@@ -1,0 +1,96 @@
+package org.classicmac.app.emulator
+
+import android.content.Context
+import org.classicmac.app.data.AppLog
+import org.classicmac.app.data.DiskRef
+import org.classicmac.app.data.MachineProfile
+import org.classicmac.app.data.MediaFiles
+import org.classicmac.core.MachineCore
+import java.io.File
+
+internal data class BootResult(val slots: List<DiskRef?>, val stateRejected: Boolean)
+
+internal class MacSession(context: Context, private val media: MediaFiles, private val log: AppLog) {
+    private val checkpoints = CheckpointFiles(context)
+
+    fun hasCheckpoint(profile: MachineProfile): Boolean = checkpoints.exists(profile)
+
+    fun discardCheckpoint(profile: MachineProfile) = checkpoints.clear(profile)
+
+    fun start(profile: MachineProfile, restore: Boolean, sound: Boolean): BootResult {
+        val rom = requireNotNull(profile.rom) { "Импортируйте ROM для ${profile.model.label}." }
+        require(profile.model in rom.models) {
+            "Этот ROM подходит для ${rom.models.joinToString { it.label }}."
+        }
+        require(profile.ram in profile.model.memory && profile.disks.size <= profile.model.drives) {
+            "Проверьте объём памяти и количество дискет в профиле."
+        }
+        val romFile = media.verifyRom(rom)
+        var rejected = false
+        if (restore && checkpoints.exists(profile)) {
+            try {
+                val checkpoint = checkpoints.read(profile)
+                val mediaByName = profile.disks.associateBy { it.file }
+                startCore(profile, romFile, sound)
+                checkpoint.slots.forEachIndexed { slot, file ->
+                    if (file != null) mount(mediaByName.getValue(file), slot)
+                }
+                check(MachineCore.restoreState(checkpoint.state)) { "Снимок несовместим с текущими образами или сборкой." }
+                return BootResult(mounted(profile), false)
+            } catch (error: Exception) {
+                MachineCore.stop()
+                checkpoints.clear(profile)
+                rejected = true
+                log.write("Снимок машины отклонён", error)
+            }
+        }
+        startCore(profile, romFile, sound)
+        try {
+            profile.disks.forEachIndexed { slot, disk -> mount(disk, slot) }
+        } catch (error: Exception) {
+            MachineCore.stop()
+            throw error
+        }
+        return BootResult(mounted(profile), rejected)
+    }
+
+    fun mount(disk: DiskRef, slot: Int = -1): Int {
+        val result = MachineCore.insertDisk(media.diskFile(disk).absolutePath, slot)
+        check(result >= 0) { diskError(result) }
+        return result
+    }
+
+    fun mounted(profile: MachineProfile): List<DiskRef?> {
+        val known = profile.disks.associateBy { it.file }
+        return MachineCore.mountedDisks().take(profile.model.drives).map { path ->
+            path?.let { known[File(it).name] }
+        }
+    }
+
+    fun checkpoint(profile: MachineProfile) {
+        val state = checkNotNull(MachineCore.saveState()) { "Не удалось получить снимок машины." }
+        checkpoints.save(profile, MachineCore.mountedDisks(), state)
+    }
+
+    private fun startCore(profile: MachineProfile, rom: File, sound: Boolean) {
+        val result = MachineCore.start(rom.absolutePath, profile.model.nativeId, profile.ram, paused = true)
+        check(result == MachineCore.OK) {
+            when (result) {
+                MachineCore.ROM_MISSING -> "ROM не найден. Импортируйте его в профиле."
+                MachineCore.ROM_INVALID -> "Mini vMac отклонил ROM для выбранной модели."
+                MachineCore.UNSUPPORTED -> "Эта модель и объём памяти недоступны."
+                MachineCore.BUSY -> "Другая машина ещё запущена."
+                else -> "Не удалось запустить ядро Mini vMac."
+            }
+        }
+        MachineCore.setSpeed(profile.speed.nativeValue)
+        MachineCore.setSound(sound)
+    }
+}
+
+internal fun diskError(error: Int): String = when (error) {
+    MachineCore.DISK_FULL -> "Все дисководы заняты."
+    MachineCore.DISK_INVALID -> "Mini vMac не распознал образ."
+    MachineCore.DISK_IN_USE -> "Этот образ уже вставлен."
+    else -> "Не удалось открыть образ диска."
+}

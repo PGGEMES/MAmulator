@@ -243,6 +243,15 @@ JNI_METHOD(void, setSound)(JNIEnv *env, jobject self, jboolean enabled) {
     pthread_mutex_unlock(&lock);
 }
 
+JNI_METHOD(jboolean, hasFrameChanges)(JNIEnv *env, jobject self) {
+    (void)env;
+    (void)self;
+    pthread_mutex_lock(&lock);
+    bool result = core && !exiting && core->frame_pending();
+    pthread_mutex_unlock(&lock);
+    return result;
+}
+
 JNI_METHOD(jlong, copyFrame)(JNIEnv *env, jobject self, jobject buffer, jlong previous) {
     (void)self;
     uint8_t *pixels = (*env)->GetDirectBufferAddress(env, buffer);
