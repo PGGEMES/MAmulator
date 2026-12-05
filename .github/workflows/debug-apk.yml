@@ -1,3 +1,4 @@
+
 name: Debug APK
 
 on:
@@ -24,12 +25,11 @@ jobs:
           java-version: '21'
           cache: gradle
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK packages
         run: |
-          sdkmanager "platforms;android-37.0" "build-tools;36.0.0" \
+          SDKMANAGER=$(ls $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | head -n1)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0" \
             "ndk;29.0.14206865" "cmake;3.22.1"
 
       - name: Build Debug APK
