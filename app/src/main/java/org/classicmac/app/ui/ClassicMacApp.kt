@@ -139,11 +139,9 @@ internal fun ClassicMacApp(activity: MainActivity, model: ClassicMacViewModel, r
                             ) { Text("Сохранить") }
                         },
                     )
-                    !showMac -> TopAppBar(
-                        title = { Text(stringResource(R.string.app_name)) },
-                        actions = {
-                            if (running != null) TextButton(model::returnToMachine) { Text("К машине") }
-                        },
+                    !showMac && running != null -> TopAppBar(
+                        title = { Text(tab.title) },
+                        actions = { TextButton(model::returnToMachine) { Text("К машине") } },
                     )
                 }
             },
