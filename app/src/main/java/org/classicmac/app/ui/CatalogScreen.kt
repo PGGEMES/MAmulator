@@ -10,13 +10,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -67,14 +76,15 @@ internal fun CatalogScreen(manifestUrl: String, profiles: List<MachineProfile>, 
     }
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedTextField(
                 query,
                 onValueChange = { query = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("Поиск образов") },
+                placeholder = { Text("Поиск образов") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
             )
             if (manifestUrl.isNotBlank()) {
@@ -88,10 +98,10 @@ internal fun CatalogScreen(manifestUrl: String, profiles: List<MachineProfile>, 
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ChoiceButton("Версия", selectedVersion, listOf(null) + versions, { it ?: "Все" }) { system = it }
-            ChoiceButton("Модель", machine, listOf(null) + MacModel.entries, { it?.label ?: "Все" }) { machine = it }
-            ChoiceButton("Тип", type, listOf(null) + CatalogType.entries, { it?.label ?: "Все" }) { type = it }
-            ChoiceButton("Формат", format, listOf(null) + DiskFormat.entries, { it?.label ?: "Все" }) { format = it }
+            FilterDropdown("Версия", selectedVersion, versions, { it }) { system = it }
+            FilterDropdown("Модель", machine, MacModel.entries.toList(), { it.label }) { machine = it }
+            FilterDropdown("Тип", type, CatalogType.entries.toList(), { it.label }) { type = it }
+            FilterDropdown("Формат", format, DiskFormat.entries.toList(), { it.label }) { format = it }
         }
         if (state.loading || model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.notice?.let {
@@ -108,8 +118,8 @@ internal fun CatalogScreen(manifestUrl: String, profiles: List<MachineProfile>, 
             }
         }
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(matching, key = { it.id }) { entry ->
                 CatalogCard(entry, model) { use = entry }
@@ -152,6 +162,40 @@ internal fun CatalogScreen(manifestUrl: String, profiles: List<MachineProfile>, 
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> FilterDropdown(
+    title: String,
+    selected: T?,
+    options: List<T>,
+    label: (T) -> String,
+    onChoose: (T?) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = selected != null,
+            onClick = { open = true },
+            label = { Text(if (selected == null) title else label(selected)) },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Все") },
+                onClick = { open = false; onChoose(null) },
+                enabled = selected != null,
+            )
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(label(option)) },
+                    onClick = { open = false; onChoose(option) },
+                    enabled = option != selected,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun CatalogCard(entry: CatalogEntry, model: ClassicMacViewModel, use: () -> Unit) {
     val worksFlow = remember(entry.sha256) { model.catalog.observe(entry) }
@@ -163,20 +207,22 @@ private fun CatalogCard(entry: CatalogEntry, model: ClassicMacViewModel, use: ()
     val archive = parseArchiveUrl(entry.source)?.host.orEmpty()
 
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(entry.title, style = MaterialTheme.typography.titleLarge)
-            Text("${entry.type.label} · ${entry.format.label} · ${imageSize(entry.size)}", style = MaterialTheme.typography.bodyMedium)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(entry.title, style = MaterialTheme.typography.titleMedium)
             Text(
-                entry.models.joinToString { it.label },
+                "${entry.type.label} · ${entry.format.label} · ${imageSize(entry.size)}",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                (listOf(entry.models.joinToString { it.label }) + entry.tags).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (entry.tags.isNotEmpty()) Text(entry.tags.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
 
             if (active) {
                 val bytes = work.progress.getLong(PROGRESS_BYTES, 0)
                 val progress = (bytes.toFloat() / entry.size).coerceIn(0f, 1f)
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                 Text(
                     when (work.state) {
                         WorkInfo.State.RUNNING -> "Скачано ${(100 * progress).toInt()}%"
@@ -201,6 +247,13 @@ private fun CatalogCard(entry: CatalogEntry, model: ClassicMacViewModel, use: ()
                     }
                     else -> Text("URL или SHA-256 уточняются", style = MaterialTheme.typography.bodySmall)
                 }
+                if (downloaded) Text(
+                    "Скачан",
+                    Modifier.padding(start = 12.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Box(Modifier.weight(1f))
                 TextButton(onClick = {
                     try {
                         handler.openUri(entry.source)
