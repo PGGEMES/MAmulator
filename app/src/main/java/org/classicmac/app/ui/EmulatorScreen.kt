@@ -9,23 +9,31 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -83,8 +91,8 @@ internal fun EmulatorScreen(
     val playing = model.playing
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        if (topBarVisible) TopAppBar(
-            modifier = Modifier.pointerInput(Unit) {
+        if (topBarVisible) Surface(
+            modifier = Modifier.fillMaxWidth().pointerInput(Unit) {
                 val threshold = 24.dp.toPx()
                 var distance = 0f
                 detectVerticalDragGestures(
@@ -93,15 +101,34 @@ internal fun EmulatorScreen(
                     onVerticalDrag = { _, amount -> distance += amount },
                 )
             },
-            title = { Text(running.profile.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-            actions = {
-                TextButton(onClick = { activity.emulatorSurface?.showKeyboard() }, enabled = playing) {
-                    Text("Клавиатура")
-                }
-                TextButton(onClick = { keys = !keys }) { Text("Клавиши") }
+            color = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            Row(
+                Modifier.fillMaxWidth().height(40.dp).padding(start = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    running.profile.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = { activity.emulatorSurface?.showKeyboard() },
+                    enabled = playing,
+                    modifier = Modifier.size(40.dp),
+                ) { Icon(Icons.Filled.Keyboard, contentDescription = "Клавиатура") }
+                TextButton(
+                    onClick = { keys = !keys },
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                ) { Text("Клавиши") }
                 Box {
-                    TextButton(onClick = { menu = true }, enabled = !model.busy) { Text("Меню") }
+                    IconButton(
+                        onClick = { menu = true },
+                        enabled = !model.busy,
+                        modifier = Modifier.size(40.dp),
+                    ) { Icon(Icons.Filled.MoreVert, contentDescription = "Меню") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         MenuAction(if (running.manualPause) "Продолжить" else "Пауза") { menu = false; model.togglePause() }
                         MenuAction("Скорость · ${running.profile.speed.label}") { menu = false; dialog = MachineDialog.SPEED }
@@ -117,8 +144,8 @@ internal fun EmulatorScreen(
                         }
                     }
                 }
-            },
-        )
+            }
+        }
         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black)) {
             key(running.format) {
