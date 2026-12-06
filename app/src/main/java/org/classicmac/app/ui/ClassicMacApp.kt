@@ -1,6 +1,7 @@
 package org.classicmac.app.ui
 
 import android.os.Build
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.classicmac.app.ClassicMacViewModel
 import org.classicmac.app.MainActivity
@@ -91,6 +95,34 @@ internal fun ClassicMacApp(activity: MainActivity, model: ClassicMacViewModel, r
         val editor = model.editor
         val running = model.running
         val showMac = running != null && model.showMachine
+
+        // Полноэкранный режим: в эмуляторе прячем статус-бар, навигацию и заходим под вырез.
+        DisposableEffect(showMac) {
+            val window = activity.window
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            if (showMac) {
+                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+                if (Build.VERSION.SDK_INT >= 28) {
+                    window.attributes = window.attributes.also {
+                        it.layoutInDisplayCutoutMode =
+                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+                }
+            } else {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+                if (Build.VERSION.SDK_INT >= 28) {
+                    window.attributes = window.attributes.also {
+                        it.layoutInDisplayCutoutMode =
+                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                    }
+                }
+            }
+            onDispose {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+
         BackHandler(enabled = editor != null || (running != null && !showMac)) {
             if (editor != null) model.closeEditor() else model.returnToMachine()
         }
@@ -140,7 +172,12 @@ internal fun ClassicMacApp(activity: MainActivity, model: ClassicMacViewModel, r
             },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { insets ->
-            Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
+            val contentModifier = if (showMac) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
+            }
+            Box(contentModifier) {
                 when {
                     !model.ready -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     editor != null -> MachineEditor(editor, model)
