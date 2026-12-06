@@ -2,6 +2,7 @@ package org.classicmac.app.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,17 +10,25 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -35,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.classicmac.app.ClassicMacViewModel
 import org.classicmac.app.data.DiskFormat
@@ -101,6 +111,19 @@ internal fun MachinesScreen(profiles: List<MachineProfile>, model: ClassicMacVie
 }
 
 @Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            content()
+        }
+    }
+}
+
+@Composable
 internal fun MachineEditor(profile: MachineProfile, model: ClassicMacViewModel) {
     var sha by rememberSaveable(profile.id) { mutableStateOf("") }
     var showSha by rememberSaveable(profile.id) { mutableStateOf(false) }
@@ -113,9 +136,10 @@ internal fun MachineEditor(profile: MachineProfile, model: ClassicMacViewModel) 
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+
         OutlinedTextField(
             value = profile.name,
             onValueChange = { name -> model.changeDraft { it.copy(name = name.take(80)) } },
@@ -124,86 +148,167 @@ internal fun MachineEditor(profile: MachineProfile, model: ClassicMacViewModel) 
             singleLine = true,
             enabled = !model.busy,
         )
-        ChoiceButton("Модель", profile.model, MacModel.entries, { it.label }, !model.busy) { selected ->
-            model.changeDraft { it.copy(model = selected, ram = selected.defaultRam) }
+
+        Section("Конфигурация") {
+            ChoiceField("Модель", profile.model, MacModel.entries, { it.label }, !model.busy) { selected ->
+                model.changeDraft { it.copy(model = selected, ram = selected.defaultRam) }
+            }
+            ChoiceField("Память", profile.ram, profile.model.memory, ::memoryLabel, !model.busy) { ram ->
+                model.changeDraft { it.copy(ram = ram) }
+            }
+            ChoiceField("Скорость", profile.speed, Speed.entries, { it.label }, !model.busy) { speed ->
+                model.changeDraft { it.copy(speed = speed) }
+            }
         }
-        ChoiceButton("Память", profile.ram, profile.model.memory, ::memoryLabel, !model.busy) { ram ->
-            model.changeDraft { it.copy(ram = ram) }
-        }
-        ChoiceButton("Скорость", profile.speed, Speed.entries, { it.label }, !model.busy) { speed ->
-            model.changeDraft { it.copy(speed = speed) }
-        }
-        HorizontalDivider()
-        Text("ROM", style = MaterialTheme.typography.titleMedium)
-        profile.rom?.let { rom ->
-            Text(rom.label)
-            Text(rom.sha256, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-            if (profile.model !in rom.models) {
-                Text("Подходящие модели", color = MaterialTheme.colorScheme.error)
-                rom.models.forEach { suggested ->
-                    OutlinedButton(
-                        onClick = { model.changeDraft { it.copy(model = suggested, ram = suggested.defaultRam) } },
-                        enabled = !model.busy,
-                    ) { Text(suggested.label) }
+
+        Section("ROM") {
+            val rom = profile.rom
+            if (rom == null) {
+                Text(
+                    "ROM не выбран",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(rom.label, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    rom.sha256,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (profile.model !in rom.models) {
+                    Text("Этот ROM не подходит выбранной модели. Подходящие:", color = MaterialTheme.colorScheme.error)
+                    rom.models.forEach { suggested ->
+                        OutlinedButton(
+                            onClick = { model.changeDraft { it.copy(model = suggested, ram = suggested.defaultRam) } },
+                            enabled = !model.busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(suggested.label) }
+                    }
                 }
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { romPicker.launch(arrayOf("*/*")) }, enabled = !model.busy) {
-                Text(if (profile.rom == null) "Импортировать ROM" else "Заменить ROM")
-            }
-            TextButton(onClick = { showSha = !showSha }) { Text("SHA-256") }
-        }
-        if (showSha) {
-            OutlinedTextField(
-                value = sha,
-                onValueChange = { sha = it.take(64) },
+            FilledTonalButton(
+                onClick = { romPicker.launch(arrayOf("*/*")) },
+                enabled = !model.busy,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Ожидаемый SHA-256 (необязательно)") },
-                singleLine = true,
-            )
-        }
-        HorizontalDivider()
-        Text("Диски", style = MaterialTheme.typography.titleMedium)
-        profile.disks.forEachIndexed { index, disk ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(disk.label, style = MaterialTheme.typography.bodyMedium)
-                    Text(disk.format.label, style = MaterialTheme.typography.bodySmall)
-                }
-                if (index > 0) TextButton(
-                    onClick = {
-                        model.changeDraft { draft ->
-                            val ordered = draft.disks.toMutableList()
-                            ordered.add(index - 1, ordered.removeAt(index))
-                            draft.copy(disks = ordered)
-                        }
-                    },
-                    enabled = !model.busy,
-                ) { Text("Выше") }
-                TextButton(onClick = { model.removeDraftDisk(disk) }, enabled = !model.busy) { Text("Убрать") }
+            ) { Text(if (rom == null) "Импортировать ROM" else "Заменить ROM") }
+            TextButton(onClick = { showSha = !showSha }) {
+                Text(if (showSha) "Скрыть проверку SHA-256" else "Проверить SHA-256")
+            }
+            if (showSha) {
+                OutlinedTextField(
+                    value = sha,
+                    onValueChange = { sha = it.take(64) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Ожидаемый SHA-256 (необязательно)") },
+                    singleLine = true,
+                )
             }
         }
-        if (profile.disks.size > profile.model.drives) {
-            Text("Модель поддерживает до ${profile.model.drives} дисков.", color = MaterialTheme.colorScheme.error)
-        }
-        OutlinedButton(
-            onClick = { diskPicker.launch(arrayOf("*/*")) },
-            enabled = !model.busy && profile.disks.size < profile.model.drives,
-        ) { Text("Импортировать образ") }
-        if (profile.model == MacModel.QUADRA) {
-            OutlinedButton(
-                onClick = model::createDraftHardDisk,
+
+        Section("Диски · ${profile.disks.size}/${profile.model.drives}") {
+            if (profile.disks.isEmpty()) {
+                Text(
+                    "Образов пока нет",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            profile.disks.forEachIndexed { index, disk ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            disk.label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            disk.format.label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (index > 0) IconButton(
+                        onClick = {
+                            model.changeDraft { draft ->
+                                val ordered = draft.disks.toMutableList()
+                                ordered.add(index - 1, ordered.removeAt(index))
+                                draft.copy(disks = ordered)
+                            }
+                        },
+                        enabled = !model.busy,
+                    ) { Icon(Icons.Filled.ArrowUpward, contentDescription = "Выше") }
+                    IconButton(onClick = { model.removeDraftDisk(disk) }, enabled = !model.busy) {
+                        Icon(Icons.Filled.Delete, contentDescription = "Убрать")
+                    }
+                }
+            }
+            if (profile.disks.size > profile.model.drives) {
+                Text("Модель поддерживает до ${profile.model.drives} дисков.", color = MaterialTheme.colorScheme.error)
+            }
+            FilledTonalButton(
+                onClick = { diskPicker.launch(arrayOf("*/*")) },
                 enabled = !model.busy && profile.disks.size < profile.model.drives,
-            ) { Text("Создать жёсткий диск · 256 МиБ") }
-            if (profile.disks.any { it.format == DiskFormat.CD }) {
-                Text("Для установки переместите CD на первое место.", style = MaterialTheme.typography.bodySmall)
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Импортировать образ") }
+            if (profile.model == MacModel.QUADRA) {
+                OutlinedButton(
+                    onClick = model::createDraftHardDisk,
+                    enabled = !model.busy && profile.disks.size < profile.model.drives,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Создать жёсткий диск · 256 МиБ") }
+                if (profile.disks.any { it.format == DiskFormat.CD }) {
+                    Text(
+                        "Для установки переместите CD на первое место.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
 }
 
 internal fun memoryLabel(kib: Int): String = if (kib < 1024) "$kib КиБ" else "${kib / 1024} МиБ"
+
+@Composable
+internal fun <T> ChoiceField(
+    title: String,
+    selected: T,
+    choices: List<T>,
+    label: (T) -> String,
+    enabled: Boolean = true,
+    onChoose: (T) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val active = enabled && choices.size > 1
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = label(selected),
+            onValueChange = {},
+            readOnly = true,
+            enabled = active,
+            label = { Text(title) },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (active) Box(Modifier.matchParentSize().clickable { open = true })
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            choices.forEach { choice ->
+                DropdownMenuItem(
+                    text = { Text(label(choice)) },
+                    onClick = {
+                        open = false
+                        onChoose(choice)
+                    },
+                    enabled = selected != choice,
+                )
+            }
+        }
+    }
+}
 
 @Composable
 internal fun <T> ChoiceButton(
