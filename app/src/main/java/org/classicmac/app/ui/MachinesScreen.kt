@@ -73,7 +73,7 @@ internal fun MachinesScreen(profiles: List<MachineProfile>, model: ClassicMacVie
                             Text(profile.name, style = MaterialTheme.typography.titleLarge)
                             Text("${profile.model.label} · ${memoryLabel(profile.ram)} · ${profile.speed.label}")
                             Text(
-                                if (profile.rom != null && profile.model in profile.rom.models) {
+                                if (!profile.model.needsRom || (profile.rom != null && profile.model in profile.rom.models)) {
                                     profile.disks.joinToString { it.label }.ifEmpty { "Диски отсутствуют" }
                                 } else "Нужен ROM",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -160,7 +160,7 @@ internal fun MachineEditor(profile: MachineProfile, model: ClassicMacViewModel) 
             }
         }
 
-        Section("ROM") {
+        if (profile.model.needsRom) Section("ROM") {
             val rom = profile.rom
             if (rom == null) {
                 Text(
@@ -254,8 +254,17 @@ internal fun MachineEditor(profile: MachineProfile, model: ClassicMacViewModel) 
             ) { Text("Импортировать образ") }
             if (profile.model == MacModel.POWERMAC) {
                 Text(
-                    "Power Mac: нужен PPC-ROM («Mac OS ROM», обычно 4 МиБ или CHRP-BOOT) и 64-битное устройство. " +
+                    "SheepShaver: нужен PPC-ROM («Mac OS ROM», обычно 4 МиБ или CHRP-BOOT) и 64-битное устройство. " +
                         "Поддерживается Mac OS 9.0–9.0.4; 9.1+ не запустится. Для установки вставьте CD-образ .iso первым в списке.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (profile.model == MacModel.POWERMAC_QEMU) {
+                Text(
+                    "QEMU (mac99, G4): ROM не нужен, годятся Mac OS 9.1–9.2.2 и 9.0.x. Нужно 64-битное устройство. " +
+                        "До 4 дисков; CD-образ (.iso) вставьте до запуска, после установки уберите его. " +
+                        "Образы .dc42 не поддерживаются. Мышь — только относительная (режим «Трекпад»), звука нет.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -265,7 +274,7 @@ internal fun MachineEditor(profile: MachineProfile, model: ClassicMacViewModel) 
                     onClick = model::createDraftHardDisk,
                     enabled = !model.busy && profile.disks.size < profile.model.drives,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (profile.model == MacModel.POWERMAC) "Создать жёсткий диск · 2 ГиБ" else "Создать жёсткий диск · 256 МиБ") }
+                ) { Text(if (profile.model.isPowerPc) "Создать жёсткий диск · 2 ГиБ" else "Создать жёсткий диск · 256 МиБ") }
                 if (profile.disks.any { it.format == DiskFormat.CD }) {
                     Text(
                         "Для установки переместите CD на первое место.",

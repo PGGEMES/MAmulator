@@ -16,3 +16,5 @@ local.properties
 *.iso
 *.toast
 *.hda
+qemu-out/
+.qemu-build/

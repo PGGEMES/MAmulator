@@ -76,7 +76,7 @@ class MediaFiles(private val context: Context) {
         val label = displayName(uri, "Диск Macintosh.img")
         val extension = label.substringAfterLast('.', "").lowercase(Locale.ROOT)
         val quadra = model.hasHardDrives
-        val limit = if (model == MacModel.POWERMAC) MAX_POWERMAC_IMAGE_SIZE else MAX_QUADRA_IMAGE_SIZE
+        val limit = if (model.isPowerPc) MAX_POWERMAC_IMAGE_SIZE else MAX_QUADRA_IMAGE_SIZE
         require(extension in images || (quadra && extension in quadraImages)) {
             if (quadra) "Выберите образ .iso, .toast, .hda, .dsk, .img, .hfv или .dc42."
             else "Выберите образ .dsk, .img, .hfv или .dc42."
@@ -86,7 +86,7 @@ class MediaFiles(private val context: Context) {
 
     fun createHardDisk(model: MacModel = MacModel.QUADRA): DiskRef {
         disks.mkdirs()
-        val mib = if (model == MacModel.POWERMAC) POWERMAC_DISK_MIB else EMPTY_DISK_MIB
+        val mib = if (model.isPowerPc) POWERMAC_DISK_MIB else EMPTY_DISK_MIB
         val disk = DiskRef("${UUID.randomUUID()}.hfv", "Жёсткий диск · $mib МиБ", DiskFormat.HARD_DISK)
         val temp = File.createTempFile("disk-", ".tmp", disks)
         try {

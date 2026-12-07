@@ -28,3 +28,4 @@ endforeach()
 
 add_subdirectory(basilisk2)
 add_subdirectory(sheepshaver)
+add_subdirectory(qemu)

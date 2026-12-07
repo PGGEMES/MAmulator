@@ -83,6 +83,9 @@ static const char *variant(int model, int ram) {
         case 5:
             if (ram == 16384 || ram == 32768 || ram == 65536) return "libcm_quadra.so";
             break;
+        case 7: /* Power Macintosh (stock QEMU mac99): Mac OS 9.1+, RAM in KiB, whole MiB steps */
+            if (ram >= 131072 && ram <= 2097152 && ram % 1024 == 0) return "libcm_qemu.so";
+            break;
         case 6: /* Power Macintosh (SheepShaver): Mac OS 9.x, RAM in KiB, whole MiB steps */
             if (ram >= 32768 && ram <= 786432 && ram % 1024 == 0) return "libcm_powermac.so";
             break;

@@ -18,20 +18,27 @@ enum class MacModel(val label: String, val nativeId: Int, val memory: List<Int>,
     @SerialName("plus") PLUS("Mac Plus", 3, listOf(1024, 2048, 4096), 6),
     @SerialName("se") SE("Mac SE", 4, listOf(1024, 2048, 4096), 6),
     @SerialName("quadra") QUADRA("Macintosh Quadra 900", 5, listOf(16384, 32768, 65536), 6),
-    @SerialName("powermac") POWERMAC("Power Macintosh (Mac OS 9)", 6, listOf(65536, 131072, 262144, 524288), 6);
+    @SerialName("powermac") POWERMAC("Power Macintosh (Mac OS 9.0, SheepShaver)", 6, listOf(65536, 131072, 262144, 524288), 6),
+    @SerialName("powermac_qemu") POWERMAC_QEMU("Power Mac G4 (Mac OS 9.1+, QEMU)", 7, listOf(131072, 262144, 524288, 1048576), 4);
 
     val defaultRam: Int get() = when (this) {
         QUADRA -> 32768
         POWERMAC -> 131072
+        POWERMAC_QEMU -> 262144
         else -> memory.last()
     }
-    val supportsSnapshots: Boolean get() = this != QUADRA && this != POWERMAC
-    val supportsLiveMedia: Boolean get() = this != QUADRA && this != POWERMAC
+    private val isNativeSnapshotless: Boolean get() = this == QUADRA || isPowerPc
+    val supportsSnapshots: Boolean get() = !isNativeSnapshotless
+    val supportsLiveMedia: Boolean get() = !isNativeSnapshotless
 
+    /** PowerPC-модели: SheepShaver и QEMU. */
+    val isPowerPc: Boolean get() = this == POWERMAC || this == POWERMAC_QEMU
     /** Моделям с жёсткими дисками и CD-ROM (Quadra, Power Mac). */
-    val hasHardDrives: Boolean get() = this == QUADRA || this == POWERMAC
-    /** Power Mac работает только на 64-битном ABI (окно гостевой памяти 4 ГиБ). */
-    val requiresArm64: Boolean get() = this == POWERMAC
+    val hasHardDrives: Boolean get() = this == QUADRA || isPowerPc
+    /** PowerPC-ядра работают только на 64-битном ABI. */
+    val requiresArm64: Boolean get() = isPowerPc
+    /** QEMU использует собственную прошивку OpenBIOS: ROM Macintosh не нужен. */
+    val needsRom: Boolean get() = this != POWERMAC_QEMU
 }
 
 fun deviceSupportsArm64(): Boolean = android.os.Build.SUPPORTED_64_BIT_ABIS.any { it == "arm64-v8a" }

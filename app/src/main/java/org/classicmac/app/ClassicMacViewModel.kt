@@ -241,7 +241,7 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
     }
 
     fun runProfile(profile: MachineProfile, restore: Boolean = true) = perform("Не удалось запустить машину.") {
-        if (profile.rom == null || profile.model !in profile.rom.models) {
+        if (profile.model.needsRom && (profile.rom == null || profile.model !in profile.rom.models)) {
             editor = profile
             report("Импортируйте подходящий ROM в профиль ${profile.name}.")
             return@perform
