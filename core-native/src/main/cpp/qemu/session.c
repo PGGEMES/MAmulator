@@ -472,8 +472,15 @@ static bool child_alive(void) {
     pid_t done = waitpid(s.child, &status, WNOHANG);
     if (done == 0) return true;
     if (done == s.child) {
-        if (WIFSIGNALED(status)) log_line("qemu killed by signal %d", WTERMSIG(status));
-        else log_line("qemu exited with status %d", WEXITSTATUS(status));
+        char summary[64];
+        if (WIFSIGNALED(status)) snprintf(summary, sizeof summary, "qemu killed by signal %d", WTERMSIG(status));
+        else snprintf(summary, sizeof summary, "qemu exited with status %d", WEXITSTATUS(status));
+        log_line("%s", summary);
+        FILE *file = fopen(s.log_path, "a");
+        if (file) {
+            fprintf(file, "%s\n", summary);
+            fclose(file);
+        }
         log_tail();
         s.child = -1;
     }
@@ -568,6 +575,7 @@ static int boot(void) {
         if (null >= 0) dup2(null, 0);
         if (log >= 0) { dup2(log, 1); dup2(log, 2); }
         execv(s.binary, argv);
+        dprintf(2, "exec failed: %s (%s)\n", strerror(errno), s.binary);
         _exit(127);
     }
     if (log >= 0) close(log);
