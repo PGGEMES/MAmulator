@@ -201,9 +201,14 @@ int read_rom(const char *path, std::vector<uint8> &rom, uint32 &size) {
     if (!file) return CM_ROM_MISSING;
     rom.resize(MaxRomFile + 1);
     const size_t got = fread(rom.data(), 1, rom.size(), file);
-    const bool ok = !ferror(file) && got >= ROM_SIZE / 2 && got <= MaxRomFile;
+    const bool ok = !ferror(file) && got >= 64 * 1024 && got <= MaxRomFile;
     fclose(file);
-    if (!ok) return CM_ROM_INVALID;
+    if (!ok) {
+        char text[96];
+        snprintf(text, sizeof text, "ROM file rejected: %zu bytes (need 64 KiB..8 MiB)", got);
+        alert(text);
+        return CM_ROM_INVALID;
+    }
     size = static_cast<uint32>(got);
     // DecodeROM() runs C string searches over CHRP images.
     rom[got] = 0;
@@ -263,7 +268,20 @@ int start(const char *rom_path, int ram_kib) {
         return CM_INIT_FAILED;
     }
 
-    if (!DecodeROM(rom.data(), rom_size) || !known_rom()) {
+    if (!DecodeROM(rom.data(), rom_size)) {
+        char text[128];
+        snprintf(text, sizeof text,
+                 "ROM not recognised: %u bytes, not a plain 4 MiB image or a CHRP-BOOT file (head %02x %02x %02x %02x)",
+                 rom_size, rom[0], rom[1], rom[2], rom[3]);
+        alert(text);
+        release_memory();
+        return CM_ROM_INVALID;
+    }
+    if (!known_rom()) {
+        char text[128];
+        snprintf(text, sizeof text, "ROM decoded but nanokernel id at 0x30d064 is unknown: \"%.16s\"",
+                 reinterpret_cast<const char *>(ROMBaseHost + 0x30d064));
+        alert(text);
         release_memory();
         return CM_ROM_INVALID;
     }
