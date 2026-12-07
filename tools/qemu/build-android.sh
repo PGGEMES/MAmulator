@@ -148,6 +148,9 @@ def edit(path, old, new):
     assert old in s, f"{path}: anchor not found"
     p.write_text(s.replace(old, new, 1))
 
+# bionic has neither shm_open() nor librt (the functions live in libc); do not require it.
+edit("meson.build", "rt = cc.find_library('rt', required: true)",
+     "rt = cc.find_library('rt', required: false) # MAMULATOR")
 # bionic: major()/minor() live in sys/sysmacros.h.
 edit("include/qemu/osdep.h", "#include <sys/types.h>\n#include <stdlib.h>",
      "#include <sys/types.h>\n#ifdef __ANDROID__ /* MAMULATOR */\n#include <sys/sysmacros.h>\n#endif\n#include <stdlib.h>")
