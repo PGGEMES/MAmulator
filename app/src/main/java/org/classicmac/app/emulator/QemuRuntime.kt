@@ -30,6 +30,16 @@ internal class QemuRuntime(private val context: Context) {
         return target
     }
 
+    /** Last lines the QEMU process wrote before it stopped (empty after a normal guest shutdown). */
+    fun logTail(): String? {
+        val file = File(context.filesDir, "$ASSET_DIR/qemu.log")
+        if (!file.isFile) return null
+        val lines = file.readLines().map { it.trim() }.filter { it.isNotEmpty() }
+        // "qemu exited with status 0" alone is a normal power-off.
+        if (lines.isEmpty() || lines == listOf("qemu exited with status 0")) return null
+        return lines.takeLast(6).joinToString("\n").take(600)
+    }
+
     private companion object {
         const val ASSET_DIR = "qemu"
         const val FIRMWARE = "openbios-ppc"
