@@ -252,12 +252,20 @@ internal fun MachineEditor(profile: MachineProfile, model: ClassicMacViewModel) 
                 enabled = !model.busy && profile.disks.size < profile.model.drives,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Импортировать образ") }
-            if (profile.model == MacModel.QUADRA) {
+            if (profile.model == MacModel.POWERMAC) {
+                Text(
+                    "Power Mac: нужен PPC-ROM («Mac OS ROM», обычно 4 МиБ или CHRP-BOOT) и 64-битное устройство. " +
+                        "Поддерживается Mac OS 9.0–9.0.4; 9.1+ не запустится. Для установки вставьте CD-образ .iso первым в списке.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (profile.model.hasHardDrives) {
                 OutlinedButton(
                     onClick = model::createDraftHardDisk,
                     enabled = !model.busy && profile.disks.size < profile.model.drives,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Создать жёсткий диск · 256 МиБ") }
+                ) { Text(if (profile.model == MacModel.POWERMAC) "Создать жёсткий диск · 2 ГиБ" else "Создать жёсткий диск · 256 МиБ") }
                 if (profile.disks.any { it.format == DiskFormat.CD }) {
                     Text(
                         "Для установки переместите CD на первое место.",

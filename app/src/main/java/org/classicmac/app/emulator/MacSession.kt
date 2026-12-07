@@ -23,6 +23,9 @@ internal class MacSession(context: Context, private val media: MediaFiles, priva
     fun discardCheckpoint(profile: MachineProfile) = checkpoints.clear(profile)
 
     fun start(profile: MachineProfile, restore: Boolean, sound: Boolean): BootResult {
+        require(!profile.model.requiresArm64 || org.classicmac.app.data.deviceSupportsArm64()) {
+            "${profile.model.label} требует 64-битное устройство (arm64-v8a)."
+        }
         val rom = requireNotNull(profile.rom) { "Импортируйте ROM для ${profile.model.label}." }
         require(profile.model in rom.models) {
             "Этот ROM подходит для ${rom.models.joinToString { it.label }}."
@@ -102,7 +105,7 @@ internal class MacSession(context: Context, private val media: MediaFiles, priva
 internal fun diskError(error: Int): String = when (error) {
     MachineCore.DISK_FULL -> "Все дисководы заняты."
     MachineCore.DISK_INVALID -> "Ядро эмулятора не распознало образ."
-    MachineCore.DISK_SHUTDOWN_REQUIRED -> "Выключите Quadra и добавьте образ в её профиль."
+    MachineCore.DISK_SHUTDOWN_REQUIRED -> "Выключите машину и добавьте образ в её профиль."
     MachineCore.DISK_IN_USE -> "Этот образ уже вставлен."
     else -> "Не удалось открыть образ диска."
 }

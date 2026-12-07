@@ -17,12 +17,24 @@ enum class MacModel(val label: String, val nativeId: Int, val memory: List<Int>,
     @SerialName("mac512e") MAC_512E("Mac 512Ke", 2, listOf(512), 6),
     @SerialName("plus") PLUS("Mac Plus", 3, listOf(1024, 2048, 4096), 6),
     @SerialName("se") SE("Mac SE", 4, listOf(1024, 2048, 4096), 6),
-    @SerialName("quadra") QUADRA("Macintosh Quadra 900", 5, listOf(16384, 32768, 65536), 6);
+    @SerialName("quadra") QUADRA("Macintosh Quadra 900", 5, listOf(16384, 32768, 65536), 6),
+    @SerialName("powermac") POWERMAC("Power Macintosh (Mac OS 9)", 6, listOf(65536, 131072, 262144, 524288), 6);
 
-    val defaultRam: Int get() = if (this == QUADRA) 32768 else memory.last()
-    val supportsSnapshots: Boolean get() = this != QUADRA
-    val supportsLiveMedia: Boolean get() = this != QUADRA
+    val defaultRam: Int get() = when (this) {
+        QUADRA -> 32768
+        POWERMAC -> 131072
+        else -> memory.last()
+    }
+    val supportsSnapshots: Boolean get() = this != QUADRA && this != POWERMAC
+    val supportsLiveMedia: Boolean get() = this != QUADRA && this != POWERMAC
+
+    /** Моделям с жёсткими дисками и CD-ROM (Quadra, Power Mac). */
+    val hasHardDrives: Boolean get() = this == QUADRA || this == POWERMAC
+    /** Power Mac работает только на 64-битном ABI (окно гостевой памяти 4 ГиБ). */
+    val requiresArm64: Boolean get() = this == POWERMAC
 }
+
+fun deviceSupportsArm64(): Boolean = android.os.Build.SUPPORTED_64_BIT_ABIS.any { it == "arm64-v8a" }
 
 @Serializable
 enum class Speed(val label: String, val nativeValue: Int) {
@@ -38,7 +50,7 @@ enum class DiskFormat(val label: String) {
     @SerialName("CD") CD("CD-ROM");
 
     fun supports(model: MacModel): Boolean = when (this) {
-        HARD_DISK, CD -> model == MacModel.QUADRA
+        HARD_DISK, CD -> model.hasHardDrives
         else -> true
     }
 }

@@ -198,9 +198,9 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
 
     fun createDraftHardDisk() = perform("Не удалось создать жёсткий диск.") {
         val draft = editor ?: return@perform
-        require(draft.model == MacModel.QUADRA) { "Выберите профиль Quadra." }
+        require(draft.model.hasHardDrives) { "Выберите профиль Quadra или Power Mac." }
         require(draft.disks.size < draft.model.drives) { "В профиле нет места для ещё одного диска." }
-        val disk = withContext(Dispatchers.IO) { media.createHardDisk() }
+        val disk = withContext(Dispatchers.IO) { media.createHardDisk(draft.model) }
         editor = draft.copy(disks = draft.disks + disk)
     }
 

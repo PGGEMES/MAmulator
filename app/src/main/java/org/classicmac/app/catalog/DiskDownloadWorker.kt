@@ -14,7 +14,7 @@ import okhttp3.HttpUrl
 import okhttp3.Request
 import okhttp3.Response
 import org.classicmac.app.data.AppLog
-import org.classicmac.app.data.MAX_QUADRA_IMAGE_SIZE
+import org.classicmac.app.data.MAX_POWERMAC_IMAGE_SIZE
 import org.classicmac.app.data.replace
 import org.classicmac.app.data.sha256
 import org.classicmac.app.data.sha256Pattern
@@ -27,7 +27,7 @@ internal class DiskDownloadWorker(context: Context, params: WorkerParameters) : 
         val url = parseArchiveUrl(inputData.getString("url").orEmpty())
         val hash = inputData.getString("sha256").orEmpty()
         val expected = inputData.getLong("size", 0L)
-        if (url == null || !sha256Pattern.matches(hash) || expected !in 1536..MAX_QUADRA_IMAGE_SIZE) {
+        if (url == null || !sha256Pattern.matches(hash) || expected !in 1536..MAX_POWERMAC_IMAGE_SIZE) {
             return@withContext failure("Некорректные данные загрузки.")
         }
 

@@ -18,8 +18,12 @@ import java.util.UUID
 internal val sha256Pattern = Regex("[0-9a-fA-F]{64}")
 internal const val MAX_IMAGE_SIZE = 512L * 1024 * 1024
 internal const val MAX_QUADRA_IMAGE_SIZE = 1024L * 1024 * 1024
+internal const val MAX_POWERMAC_IMAGE_SIZE = 4L * 1024 * 1024 * 1024
+private const val PPC_ROM_MAX_SIZE = 8 * 1024 * 1024
+private const val PPC_NANOKERNEL_ID_OFFSET = 0x30d064
 private const val QUADRA_ROM_SIZE = 1024 * 1024
 private const val EMPTY_DISK_MIB = 256L
+internal const val POWERMAC_DISK_MIB = 2048L
 private val quadraRomChecksums = setOf(
     0x420dbff3L, 0x3dc27823L, 0xf1a6f343L, 0xf1acad13L, 0xff7439eeL, 0x06684214L,
 )
@@ -38,7 +42,7 @@ class MediaFiles(private val context: Context) {
         val expected = expectedSha256.trim()
         require(expected.isEmpty() || sha256Pattern.matches(expected)) { "Введите SHA-256 из 64 шестнадцатеричных символов." }
         val data = open(uri).use { input ->
-            java.io.ByteArrayOutputStream().apply { input.copyLimited(this, QUADRA_ROM_SIZE.toLong()) }.toByteArray()
+            java.io.ByteArrayOutputStream().apply { input.copyLimited(this, PPC_ROM_MAX_SIZE.toLong()) }.toByteArray()
         }
         val models = romModels(data)
         val sha = MessageDigest.getInstance("SHA-256").digest(data).hex()
@@ -71,20 +75,22 @@ class MediaFiles(private val context: Context) {
     fun importDisk(uri: Uri, model: MacModel): DiskRef {
         val label = displayName(uri, "Диск Macintosh.img")
         val extension = label.substringAfterLast('.', "").lowercase(Locale.ROOT)
-        val quadra = model == MacModel.QUADRA
+        val quadra = model.hasHardDrives
+        val limit = if (model == MacModel.POWERMAC) MAX_POWERMAC_IMAGE_SIZE else MAX_QUADRA_IMAGE_SIZE
         require(extension in images || (quadra && extension in quadraImages)) {
             if (quadra) "Выберите образ .iso, .toast, .hda, .dsk, .img, .hfv или .dc42."
             else "Выберите образ .dsk, .img, .hfv или .dc42."
         }
-        return open(uri).use { importDisk(it, label, extension, quadra = quadra) }
+        return open(uri).use { importDisk(it, label, extension, quadra = quadra, limit = if (quadra) limit else MAX_IMAGE_SIZE) }
     }
 
-    fun createHardDisk(): DiskRef {
+    fun createHardDisk(model: MacModel = MacModel.QUADRA): DiskRef {
         disks.mkdirs()
-        val disk = DiskRef("${UUID.randomUUID()}.hfv", "Жёсткий диск · $EMPTY_DISK_MIB МиБ", DiskFormat.HARD_DISK)
+        val mib = if (model == MacModel.POWERMAC) POWERMAC_DISK_MIB else EMPTY_DISK_MIB
+        val disk = DiskRef("${UUID.randomUUID()}.hfv", "Жёсткий диск · $mib МиБ", DiskFormat.HARD_DISK)
         val temp = File.createTempFile("disk-", ".tmp", disks)
         try {
-            RandomAccessFile(temp, "rw").use { it.setLength(EMPTY_DISK_MIB * 1024 * 1024) }
+            RandomAccessFile(temp, "rw").use { it.setLength(mib * 1024 * 1024) }
             temp.replace(diskFile(disk))
             return disk
         } finally {
@@ -123,14 +129,14 @@ class MediaFiles(private val context: Context) {
         extension: String,
         quadra: Boolean,
         expected: DiskFormat? = null,
+        limit: Long = if (quadra) MAX_POWERMAC_IMAGE_SIZE else MAX_IMAGE_SIZE,
     ): DiskRef {
         disks.mkdirs()
         val temp = File.createTempFile("disk-", ".tmp", disks)
         try {
             val optical = extension in opticalImages
-            val limit = if (quadra) MAX_QUADRA_IMAGE_SIZE else MAX_IMAGE_SIZE
             temp.outputStream().use { input.copyLimited(it, limit) }
-            val format = identifyDisk(temp, quadra, optical)
+            val format = identifyDisk(temp, quadra, optical, limit)
             require(expected == null || format == expected) { "Формат образа отличается от манифеста." }
             val disk = DiskRef("${UUID.randomUUID()}.$extension", label.take(160), format)
             temp.replace(diskFile(disk))
@@ -149,9 +155,25 @@ class MediaFiles(private val context: Context) {
         }?.takeIf { it.isNotBlank() }?.take(160) ?: fallback
 }
 
+private val chrpBootTag = "<CHRP-BOOT>".toByteArray(Charsets.US_ASCII)
+
+/** PPC «Mac OS ROM»: обычный образ 4 МиБ (NewWorld) или файл с тегом CHRP-BOOT (Mac OS 9.x). */
+private fun isPowerMacRom(data: ByteArray): Boolean {
+    if (data.size < 0x1000 || data.size > PPC_ROM_MAX_SIZE) return false
+    if (data.size == 4 * 1024 * 1024) {
+        val id = PPC_NANOKERNEL_ID_OFFSET
+        // nanokernel id хранится как ASCII-строка; нулевой/пустой дамп не принимаем.
+        if (data.size >= id + 8 && data.copyOfRange(id, id + 8).any { it != 0.toByte() } &&
+            data.copyOfRange(0, 4096).any { it != 0.toByte() }) return true
+    }
+    val head = String(data, 0, minOf(data.size, 4096), Charsets.ISO_8859_1)
+    return head.contains(String(chrpBootTag, Charsets.ISO_8859_1))
+}
+
 internal fun romModels(data: ByteArray): List<MacModel> {
+    if (isPowerMacRom(data)) return listOf(MacModel.POWERMAC)
     require(data.size in setOf(65536, 131072, 262144, QUADRA_ROM_SIZE)) {
-        "Поддерживаются ROM размером 64, 128, 256 КиБ и 1 МиБ."
+        "Поддерживаются ROM 64, 128, 256 КиБ, 1 МиБ и PPC-ROM (4 МиБ или CHRP-BOOT)."
     }
     val buffer = ByteBuffer.wrap(data)
     val checksum = buffer.int.toLong() and 0xffff_ffffL
@@ -171,9 +193,13 @@ internal fun romModels(data: ByteArray): List<MacModel> {
     }
 }
 
-internal fun identifyDisk(file: File, quadra: Boolean = false, optical: Boolean = false): DiskFormat {
+internal fun identifyDisk(
+    file: File,
+    quadra: Boolean = false,
+    optical: Boolean = false,
+    limit: Long = if (quadra) MAX_POWERMAC_IMAGE_SIZE else MAX_IMAGE_SIZE,
+): DiskFormat {
     val bytes = file.length()
-    val limit = if (quadra) MAX_QUADRA_IMAGE_SIZE else MAX_IMAGE_SIZE
     require(bytes in 1536..limit) { "Размер образа выходит за допустимый диапазон." }
     val dataSize = RandomAccessFile(file, "r").use { disk ->
         disk.seek(64)
