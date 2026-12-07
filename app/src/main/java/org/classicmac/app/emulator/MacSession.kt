@@ -21,6 +21,12 @@ internal class MacSession(context: Context, private val media: MediaFiles, priva
 
     fun hasCheckpoint(profile: MachineProfile): Boolean = profile.model.supportsSnapshots && checkpoints.exists(profile)
 
+    /** Why a machine stopped on its own, when the core left an explanation (QEMU log). */
+    fun stopReason(profile: MachineProfile): String? =
+        if (profile.model == org.classicmac.app.data.MacModel.POWERMAC_QEMU)
+            qemu.logTail()?.let { "QEMU остановился:\n$it" }
+        else null
+
     fun discardCheckpoint(profile: MachineProfile) = checkpoints.clear(profile)
 
     fun start(profile: MachineProfile, restore: Boolean, sound: Boolean): BootResult {
