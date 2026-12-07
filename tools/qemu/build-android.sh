@@ -111,19 +111,16 @@ import sys, pathlib, re
 root = pathlib.Path(sys.argv[1])
 p = root / "meson.build"
 s = p.read_text()
-s = s.replace("cc.has_header_symbol('pthread.h', 'pthread_cond_timedwait_relative_np')", "false")
-p.write_text(s)
-p = root / "gio/meson.build"
-s = p.read_text()
-s = s.replace("if process_spawn_allowed\n      launch_desktop_sources", "if process_spawn_allowed and host_system != 'android'\n      launch_desktop_sources")
-p.write_text(s)
+old = "cc.has_header_symbol('pthread.h', 'pthread_cond_timedwait_relative_np')"
+assert old in s, "glib: pthread_cond_timedwait_relative_np anchor not found"
+p.write_text(s.replace(old, "false"))
 PY
     rm -rf "$SRC/glib/build"
     (cd "$SRC/glib" && meson setup build --cross-file "$WORK/glib.ini" --prefix "$PREFIX" \
         --default-library static --buildtype release \
-        -Dtests=false -Dintrospection=disabled -Dglib_debug=disabled -Dselinux=disabled \
+        -Dtests=false -Dglib_debug=disabled -Dselinux=disabled \
         -Dlibmount=disabled -Dxattr=false -Dnls=disabled -Dsysprof=disabled -Dlibelf=disabled \
-        -Dman-pages=disabled -Ddtrace=false -Dsystemtap=false -Dbsymbolic_functions=false \
+        -Dman=false -Ddtrace=false -Dsystemtap=false -Dbsymbolic_functions=false \
         -Dglib_assert=false -Dglib_checks=false \
         && ninja -C build install)
 }
