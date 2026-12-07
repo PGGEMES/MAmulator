@@ -165,8 +165,11 @@ edit("util/oslib-posix.c",
      "#ifdef __ANDROID__ /* MAMULATOR */\n    (void)shm_name; (void)oflag; (void)cur_sequence; (void)sequence; (void)mode;\n"
      "    fd = memfd_create(\"qemu-shm\", MFD_CLOEXEC);\n    if (fd < 0 || ftruncate(fd, size) == -1) {\n"
      "        error_setg_errno(errp, errno, \"failed to create shared memory\");\n"
-     "        if (fd >= 0) {\n            close(fd);\n        }\n        return -1;\n    }\n    return fd;\n#endif\n"
+     "        if (fd >= 0) {\n            close(fd);\n        }\n        return -1;\n    }\n    return fd;\n#else\n"
      "    cur_sequence = qatomic_fetch_inc(&sequence);\n\n    /*\n     * Let's use `mode = 0`")
+edit("util/oslib-posix.c",
+     "                         \"failed to resize POSIX shared memory to %zu\", size);\n        close(fd);\n        return -1;\n    }\n\n    return fd;\n}",
+     "                         \"failed to resize POSIX shared memory to %zu\", size);\n        close(fd);\n        return -1;\n    }\n\n    return fd;\n#endif\n}")
 PY
 }
 
