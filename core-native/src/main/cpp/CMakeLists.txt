@@ -27,3 +27,5 @@ foreach(variant mac128 mac512 mac512e plus1024 plus2048 plus4096 se1024 se2048 s
 endforeach()
 
 add_subdirectory(basilisk2)
+add_subdirectory(sheepshaver)
+add_subdirectory(qemu)

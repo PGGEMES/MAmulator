@@ -49,7 +49,10 @@ import org.classicmac.app.ClassicMacViewModel
 import org.classicmac.app.data.DiskFormat
 import org.classicmac.app.data.MacModel
 import org.classicmac.app.data.MachineProfile
+import org.classicmac.app.data.QEMU_CACHE_CHOICES_MIB
+import org.classicmac.app.data.QemuThreads
 import org.classicmac.app.data.Speed
+import org.classicmac.app.data.qemuCacheLabel
 
 @Composable
 internal fun MachinesScreen(profiles: List<MachineProfile>, model: ClassicMacViewModel) {
@@ -73,7 +76,7 @@ internal fun MachinesScreen(profiles: List<MachineProfile>, model: ClassicMacVie
                             Text(profile.name, style = MaterialTheme.typography.titleLarge)
                             Text("${profile.model.label} · ${memoryLabel(profile.ram)} · ${profile.speed.label}")
                             Text(
-                                if (profile.rom != null && profile.model in profile.rom.models) {
+                                if (!profile.model.needsRom || (profile.rom != null && profile.model in profile.rom.models)) {
                                     profile.disks.joinToString { it.label }.ifEmpty { "Диски отсутствуют" }
                                 } else "Нужен ROM",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -160,7 +163,16 @@ internal fun MachineEditor(profile: MachineProfile, model: ClassicMacViewModel) 
             }
         }
 
-        Section("ROM") {
+        if (profile.model == MacModel.POWERMAC_QEMU) Section("QEMU") {
+            ChoiceField("Потоки TCG", profile.qemuThreads, QemuThreads.entries, { it.label }, !model.busy) { threads ->
+                model.changeDraft { it.copy(qemuThreads = threads) }
+            }
+            ChoiceField("Буфер TCG", profile.qemuCacheMib, QEMU_CACHE_CHOICES_MIB, ::qemuCacheLabel, !model.busy) { mib ->
+                model.changeDraft { it.copy(qemuCacheMib = mib) }
+            }
+        }
+
+        if (profile.model.needsRom) Section("ROM") {
             val rom = profile.rom
             if (rom == null) {
                 Text(
@@ -252,12 +264,29 @@ internal fun MachineEditor(profile: MachineProfile, model: ClassicMacViewModel) 
                 enabled = !model.busy && profile.disks.size < profile.model.drives,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Импортировать образ") }
-            if (profile.model == MacModel.QUADRA) {
+            if (profile.model == MacModel.POWERMAC) {
+                Text(
+                    "SheepShaver: нужен PPC-ROM («Mac OS ROM», обычно 4 МиБ или CHRP-BOOT) и 64-битное устройство. " +
+                        "Поддерживается Mac OS 9.0–9.0.4; 9.1+ не запустится. Для установки вставьте CD-образ .iso первым в списке.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (profile.model == MacModel.POWERMAC_QEMU) {
+                Text(
+                    "QEMU (mac99, G4): ROM не нужен, годятся Mac OS 9.1–9.2.2 и 9.0.x. Нужно 64-битное устройство. " +
+                        "До 4 дисков; CD-образ (.iso) вставьте до запуска, после установки уберите его. " +
+                        "Образы .dc42 не поддерживаются. Мышь — только относительная (режим «Трекпад»), звука нет.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (profile.model.hasHardDrives) {
                 OutlinedButton(
                     onClick = model::createDraftHardDisk,
                     enabled = !model.busy && profile.disks.size < profile.model.drives,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Создать жёсткий диск · 256 МиБ") }
+                ) { Text(if (profile.model.isPowerPc) "Создать жёсткий диск · 2 ГиБ" else "Создать жёсткий диск · 256 МиБ") }
                 if (profile.disks.any { it.format == DiskFormat.CD }) {
                     Text(
                         "Для установки переместите CD на первое место.",

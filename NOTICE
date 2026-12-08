@@ -12,6 +12,17 @@ Basilisk II is by Christian Bauer and contributors and includes the UAE
 Original notices and the license are retained in core-native/src/main/basilisk2.
 https://github.com/cebix/macemu/tree/0fc600a0ea8424130dbde627f6f3f752a229e978/BasiliskII
 
+SheepShaver (with the kpx PowerPC interpreter) is by Christian Bauer, Gwenole Beauchesne and
+contributors, available under GPL version 2 or later. Original notices are retained in
+core-native/src/main/sheepshaver.
+https://github.com/cebix/macemu/tree/0fc600a0ea8424130dbde627f6f3f752a229e978/SheepShaver
+
+QEMU (qemu-system-ppc, GPL version 2) is run as a separate process and is built unmodified
+except for small Android/bionic fixes applied by tools/qemu/build-android.sh. Its dependencies
+glib (LGPL 2.1+), pixman (MIT), libffi (MIT) and PCRE2 (BSD) are linked statically.
+The firmware files openbios-ppc (GPL version 2) and vgabios-stdvga.bin (SeaVGABIOS, LGPL version 3)
+come from the QEMU source tree. Source: https://download.qemu.org/ and https://github.com/qemu/qemu
+
 MAmulator requires a user-supplied Macintosh ROM. MAmulator does not
 distribute Apple ROMs, system software, or disk images. Catalog references
 point to their respective archives.

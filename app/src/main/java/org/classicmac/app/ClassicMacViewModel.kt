@@ -139,6 +139,7 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
             delay(350)
             val active = running ?: return
             if (!MachineCore.isRunning()) {
+                emulator.stopReason(active.profile)?.let { report(it) }
                 stopMachine(save = false)
                 return
             }
@@ -198,9 +199,9 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
 
     fun createDraftHardDisk() = perform("Не удалось создать жёсткий диск.") {
         val draft = editor ?: return@perform
-        require(draft.model == MacModel.QUADRA) { "Выберите профиль Quadra." }
+        require(draft.model.hasHardDrives) { "Выберите профиль Quadra или Power Mac." }
         require(draft.disks.size < draft.model.drives) { "В профиле нет места для ещё одного диска." }
-        val disk = withContext(Dispatchers.IO) { media.createHardDisk() }
+        val disk = withContext(Dispatchers.IO) { media.createHardDisk(draft.model) }
         editor = draft.copy(disks = draft.disks + disk)
     }
 
@@ -241,7 +242,7 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
     }
 
     fun runProfile(profile: MachineProfile, restore: Boolean = true) = perform("Не удалось запустить машину.") {
-        if (profile.rom == null || profile.model !in profile.rom.models) {
+        if (profile.model.needsRom && (profile.rom == null || profile.model !in profile.rom.models)) {
             editor = profile
             report("Импортируйте подходящий ROM в профиль ${profile.name}.")
             return@perform

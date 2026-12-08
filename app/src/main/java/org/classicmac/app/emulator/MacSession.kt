@@ -17,21 +17,35 @@ internal data class BootResult(
 
 internal class MacSession(context: Context, private val media: MediaFiles, private val log: AppLog) {
     private val checkpoints = CheckpointFiles(context)
+    private val qemu = QemuRuntime(context)
 
     fun hasCheckpoint(profile: MachineProfile): Boolean = profile.model.supportsSnapshots && checkpoints.exists(profile)
+
+    /** Why a machine stopped on its own, when the core left an explanation (QEMU log). */
+    fun stopReason(profile: MachineProfile): String? =
+        if (profile.model == org.classicmac.app.data.MacModel.POWERMAC_QEMU)
+            qemu.logTail()?.let { "QEMU остановился:\n$it" }
+        else null
 
     fun discardCheckpoint(profile: MachineProfile) = checkpoints.clear(profile)
 
     fun start(profile: MachineProfile, restore: Boolean, sound: Boolean): BootResult {
-        val rom = requireNotNull(profile.rom) { "Импортируйте ROM для ${profile.model.label}." }
-        require(profile.model in rom.models) {
-            "Этот ROM подходит для ${rom.models.joinToString { it.label }}."
+        require(!profile.model.requiresArm64 || org.classicmac.app.data.deviceSupportsArm64()) {
+            "${profile.model.label} требует 64-битное устройство (arm64-v8a)."
+        }
+        val rom = if (profile.model.needsRom) {
+            requireNotNull(profile.rom) { "Импортируйте ROM для ${profile.model.label}." }
+        } else null
+        require(rom == null || profile.model in rom.models) {
+            "Этот ROM подходит для ${rom?.models?.joinToString { it.label }}."
         }
         require(profile.ram in profile.model.memory && profile.disks.size <= profile.model.drives) {
             "Проверьте объём памяти и количество дискет в профиле."
         }
         require(profile.disks.all { it.format.supports(profile.model) }) { "В профиле есть образ для другой модели." }
-        val romFile = media.verifyRom(rom)
+        // QEMU takes a directory with its firmware instead of a ROM file.
+        val romFile = if (rom != null) media.verifyRom(rom) else qemu.prepare()
+        if (rom == null) qemu.writeOptions(profile.qemuThreads.arg, profile.qemuCacheMib)
         var rejected = false
         if (restore && hasCheckpoint(profile)) {
             try {
@@ -102,7 +116,7 @@ internal class MacSession(context: Context, private val media: MediaFiles, priva
 internal fun diskError(error: Int): String = when (error) {
     MachineCore.DISK_FULL -> "Все дисководы заняты."
     MachineCore.DISK_INVALID -> "Ядро эмулятора не распознало образ."
-    MachineCore.DISK_SHUTDOWN_REQUIRED -> "Выключите Quadra и добавьте образ в её профиль."
+    MachineCore.DISK_SHUTDOWN_REQUIRED -> "Выключите машину и добавьте образ в её профиль."
     MachineCore.DISK_IN_USE -> "Этот образ уже вставлен."
     else -> "Не удалось открыть образ диска."
 }

@@ -19,8 +19,8 @@ android {
         minSdk = 26
         targetSdk = 37
         ndk { abiFilters += providers.gradleProperty("classicMac.abis").get().split(",") }
-        versionCode = 4
-        versionName = "1.2"
+        versionCode = 5
+        versionName = "1.3.0"
     }
 
     buildFeatures {
@@ -32,6 +32,16 @@ android {
     sourceSets.getByName("main").assets.directories.add(
         layout.buildDirectory.dir("generated/license-assets").get().asFile.path,
     )
+
+    // QEMU (tools/qemu/build-android.sh) is an optional prebuilt executable plus firmware.
+    // It is launched from nativeLibraryDir, so native libraries must be extracted on install.
+    packaging { jniLibs { useLegacyPackaging = true } }
+    rootProject.file("qemu-out/jniLibs").takeIf { it.isDirectory }?.let {
+        sourceSets.getByName("main").jniLibs.directories.add(it.path)
+    }
+    rootProject.file("qemu-out/assets").takeIf { it.isDirectory }?.let {
+        sourceSets.getByName("main").assets.directories.add(it.path)
+    }
 
     buildTypes {
         release {

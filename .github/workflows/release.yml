@@ -10,7 +10,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@v5
@@ -29,6 +29,22 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0" \
             "ndk;29.0.14206865" "cmake;3.22.1"
+
+      - name: Cache QEMU
+        id: qemu-cache
+        uses: actions/cache@v4
+        with:
+          path: qemu-out
+          key: qemu-ppc-${{ hashFiles('tools/qemu/build-android.sh') }}
+
+      - name: Build QEMU for Android (optional)
+        if: steps.qemu-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq meson ninja-build pkg-config xz-utils
+          chmod +x tools/qemu/build-android.sh
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865" tools/qemu/build-android.sh
 
       - name: Build release APK
         run: |

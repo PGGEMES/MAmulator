@@ -1,0 +1,48 @@
+name: QEMU for Android
+
+# Builds only QEMU (ppc-softmmu) so the build script can be debugged without the APK.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Install NDK
+        run: |
+          SDKMANAGER=$(ls $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | head -n1)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "ndk;29.0.14206865"
+
+      - name: Build QEMU
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq meson ninja-build pkg-config xz-utils
+          chmod +x tools/qemu/build-android.sh
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865" tools/qemu/build-android.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qemu-ppc-android
+          path: qemu-out
+          if-no-files-found: error
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-build-logs
+          path: |
+            .qemu-build/qemu-build/meson-logs
+            .qemu-build/qemu-build/config.log
+            .qemu-build/src/glib/build/meson-logs
+            .qemu-build/src/pixman/build/meson-logs
+          if-no-files-found: ignore
