@@ -36,8 +36,8 @@ export CC="$TOOLS/${TRIPLE}${API}-clang"
 export CXX="$TOOLS/${TRIPLE}${API}-clang++"
 export AR="$TOOLS/llvm-ar" RANLIB="$TOOLS/llvm-ranlib" NM="$TOOLS/llvm-nm"
 export STRIP="$TOOLS/llvm-strip" OBJCOPY="$TOOLS/llvm-objcopy" LD="$TOOLS/ld.lld"
-# PAC/BTI return-address signing breaks QEMU's sigaltstack coroutines (sigsetjmp/longjmp
-# across stacks), so the whole build is compiled without branch protection.
+# QEMU's own code is compiled without branch protection; its coroutines use the assembly
+# backend tools/qemu/coroutine-aarch64.c because bionic's PAC-signed longjmp crashes the stock one.
 COMMON_CFLAGS="-O2 -fPIC -mbranch-protection=none -I$PREFIX/include"
 
 fetch() { # url dir
@@ -171,6 +171,8 @@ edit("util/oslib-posix.c",
      "                         \"failed to resize POSIX shared memory to %zu\", size);\n        close(fd);\n        return -1;\n    }\n\n    return fd;\n}",
      "                         \"failed to resize POSIX shared memory to %zu\", size);\n        close(fd);\n        return -1;\n    }\n\n    return fd;\n#endif\n}")
 PY
+    # PAC-safe coroutine switching: replaces the setjmp-based sigaltstack backend.
+    cp "$root/tools/qemu/coroutine-aarch64.c" "$SRC/qemu/util/coroutine-sigaltstack.c"
 }
 
 build_qemu() {
