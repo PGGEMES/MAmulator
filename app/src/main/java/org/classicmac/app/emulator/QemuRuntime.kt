@@ -27,6 +27,11 @@ internal class QemuRuntime(private val context: Context) {
             }
             marker.writeText(version)
         }
+        // QEMU refuses to start VNC without a keymap file; input here goes through QMP, so an empty one is enough.
+        File(target, "keymaps").apply { mkdirs() }.let { dir ->
+            val keymap = File(dir, "en-us")
+            if (!keymap.isFile) keymap.writeText("# intentionally empty: keys are injected through QMP\n")
+        }
         return target
     }
 
