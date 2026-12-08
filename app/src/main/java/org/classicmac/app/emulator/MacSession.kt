@@ -45,6 +45,7 @@ internal class MacSession(context: Context, private val media: MediaFiles, priva
         require(profile.disks.all { it.format.supports(profile.model) }) { "В профиле есть образ для другой модели." }
         // QEMU takes a directory with its firmware instead of a ROM file.
         val romFile = if (rom != null) media.verifyRom(rom) else qemu.prepare()
+        if (rom == null) qemu.writeOptions(profile.qemuThreads.arg, profile.qemuCacheMib)
         var rejected = false
         if (restore && hasCheckpoint(profile)) {
             try {

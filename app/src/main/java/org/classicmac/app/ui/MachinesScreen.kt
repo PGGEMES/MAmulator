@@ -49,7 +49,10 @@ import org.classicmac.app.ClassicMacViewModel
 import org.classicmac.app.data.DiskFormat
 import org.classicmac.app.data.MacModel
 import org.classicmac.app.data.MachineProfile
+import org.classicmac.app.data.QEMU_CACHE_CHOICES_MIB
+import org.classicmac.app.data.QemuThreads
 import org.classicmac.app.data.Speed
+import org.classicmac.app.data.qemuCacheLabel
 
 @Composable
 internal fun MachinesScreen(profiles: List<MachineProfile>, model: ClassicMacViewModel) {
@@ -157,6 +160,15 @@ internal fun MachineEditor(profile: MachineProfile, model: ClassicMacViewModel) 
             }
             ChoiceField("Скорость", profile.speed, Speed.entries, { it.label }, !model.busy) { speed ->
                 model.changeDraft { it.copy(speed = speed) }
+            }
+        }
+
+        if (profile.model == MacModel.POWERMAC_QEMU) Section("QEMU") {
+            ChoiceField("Потоки TCG", profile.qemuThreads, QemuThreads.entries, { it.label }, !model.busy) { threads ->
+                model.changeDraft { it.copy(qemuThreads = threads) }
+            }
+            ChoiceField("Буфер TCG", profile.qemuCacheMib, QEMU_CACHE_CHOICES_MIB, ::qemuCacheLabel, !model.busy) { mib ->
+                model.changeDraft { it.copy(qemuCacheMib = mib) }
             }
         }
 

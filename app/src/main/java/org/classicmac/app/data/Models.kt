@@ -86,7 +86,22 @@ data class MachineProfile(
     val rom: RomRef? = null,
     val disks: List<DiskRef> = emptyList(),
     val speed: Speed = Speed.NORMAL,
+    val qemuThreads: QemuThreads = QemuThreads.AUTO,
+    /** QEMU translation-cache size in MiB; 0 keeps QEMU's own default. */
+    val qemuCacheMib: Int = 0,
 )
+
+/** TCG threading mode of the QEMU model (`-accel tcg,thread=…`). */
+@Serializable
+enum class QemuThreads(val label: String, val arg: String?) {
+    AUTO("По умолчанию QEMU", null),
+    SINGLE("Один поток", "single"),
+    MULTI("Несколько потоков (MTTCG)", "multi"),
+}
+
+val QEMU_CACHE_CHOICES_MIB = listOf(0, 128, 256, 512, 1024, 2048)
+
+fun qemuCacheLabel(mib: Int): String = if (mib == 0) "По умолчанию QEMU" else "$mib МиБ"
 
 @Serializable
 enum class ThemeChoice(val label: String) {

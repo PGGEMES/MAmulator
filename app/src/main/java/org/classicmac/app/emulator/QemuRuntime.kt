@@ -35,6 +35,16 @@ internal class QemuRuntime(private val context: Context) {
         return target
     }
 
+    /** Per-profile TCG settings, read by the core when it builds QEMU's command line. */
+    fun writeOptions(threads: String?, cacheMib: Int) {
+        val dir = File(context.filesDir, ASSET_DIR).apply { mkdirs() }
+        val text = buildString {
+            if (threads != null) append("threads=").append(threads).append('\n')
+            if (cacheMib > 0) append("tb=").append(cacheMib).append('\n')
+        }
+        File(dir, "options.conf").writeText(text)
+    }
+
     /** Last lines the QEMU process wrote before it stopped (empty after a normal guest shutdown). */
     fun logTail(): String? {
         val file = File(context.filesDir, "$ASSET_DIR/qemu.log")

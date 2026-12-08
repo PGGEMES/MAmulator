@@ -537,12 +537,36 @@ static int boot(void) {
     snprintf(qmp, sizeof qmp, "unix:%s,server=on,wait=off", s.qmp_path);
     snprintf(firmware, sizeof firmware, "%s", s.dir);
 
+    /* Optional per-profile TCG settings written by the app: "threads=single|multi", "tb=<MiB>". */
+    char accel[96] = "tcg";
+    {
+        char path[640], line[64], threads[16] = "";
+        int tb = 0;
+        snprintf(path, sizeof path, "%s/options.conf", s.dir);
+        FILE *file = fopen(path, "r");
+        if (file) {
+            while (fgets(line, sizeof line, file)) {
+                if (!strncmp(line, "threads=", 8)) {
+                    if (!strncmp(line + 8, "single", 6)) snprintf(threads, sizeof threads, "single");
+                    else if (!strncmp(line + 8, "multi", 5)) snprintf(threads, sizeof threads, "multi");
+                } else if (!strncmp(line, "tb=", 3)) {
+                    tb = atoi(line + 3);
+                }
+            }
+            fclose(file);
+        }
+        if (threads[0]) snprintf(accel + strlen(accel), sizeof accel - strlen(accel), ",thread=%s", threads);
+        if (tb >= 64 && tb <= 4096) snprintf(accel + strlen(accel), sizeof accel - strlen(accel), ",tb-size=%d", tb);
+        log_line("accel: %s", accel);
+    }
+
     char *argv[48];
     char drive[Drives][700];
     int argc = 0;
     argv[argc++] = s.binary;
     argv[argc++] = "-L"; argv[argc++] = firmware;
     argv[argc++] = "-M"; argv[argc++] = "mac99,via=pmu";
+    argv[argc++] = "-accel"; argv[argc++] = accel;
     argv[argc++] = "-cpu"; argv[argc++] = "g4";
     argv[argc++] = "-m"; argv[argc++] = ram;
     argv[argc++] = "-g"; argv[argc++] = geometry;
