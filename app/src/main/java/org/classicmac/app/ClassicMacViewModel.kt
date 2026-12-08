@@ -139,6 +139,7 @@ internal class ClassicMacViewModel(application: Application) : AndroidViewModel(
             delay(350)
             val active = running ?: return
             if (!MachineCore.isRunning()) {
+                emulator.stopReason(active.profile)?.let { report(it) }
                 stopMachine(save = false)
                 return
             }
